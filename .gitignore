@@ -1,0 +1,25 @@
+# Build products
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+dist/
+*.app/
+*.dSYM/
+*.test
+coverage.*
+/service/fleetbar-agent
+/service/fleetbar-agent-*
+/bin/
+
+# Local configuration and signing material
+.DS_Store
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+*.key
+hosts.json
+*.log

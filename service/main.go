@@ -1,0 +1,156 @@
+// Command fleetbar-agent serves a single local pipe or SSH session.
+// It does not open a listening socket or accept shell commands.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+const version = "0.1.0-beta.1"
+const protocolVersion = 1
+
+type request struct {
+	Version int    `json:"v"`
+	ID      uint32 `json:"id"`
+	Op      string `json:"op"`
+}
+
+type response struct {
+	Version int    `json:"v"`
+	ID      uint32 `json:"id"`
+	Result  any    `json:"result,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+func parseRequest(line []byte) (request, error) {
+	var r request
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil || dec.Decode(new(any)) != io.EOF || r.Version != protocolVersion || r.ID == 0 {
+		return request{}, errors.New("invalid request")
+	}
+	return r, nil
+}
+
+func (c *collector) respond(ctx context.Context, r request) response {
+	reply := response{Version: protocolVersion, ID: r.ID}
+	var err error
+	switch r.Op {
+	case "sample":
+		reply.Result, err = c.sample(ctx)
+	case "processes":
+		reply.Result, err = processes(ctx)
+	case "speedTest":
+		reply.Result, err = c.speed.run(ctx, c.cfg.SpeedURL)
+	default:
+		reply.Error = "unsupported"
+	}
+	if err != nil {
+		reply.Result = nil
+		reply.Error = "unavailable"
+		for _, known := range []error{denied, limited, storage, tooLarge, downloadFailed, uploadFailed, timedOut} {
+			if errors.Is(err, known) {
+				reply.Error = known.Error()
+				break
+			}
+		}
+	}
+	return reply
+}
+
+// A slow transfer must not stall normal readings. Only one request per
+// operation can be in flight, and the caller correlates replies by ID.
+func serve(ctx context.Context, c *collector, r io.Reader, w io.Writer) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	reader := bufio.NewScanner(r)
+	reader.Buffer(make([]byte, 1024), 4096)
+	encoder := json.NewEncoder(w)
+	var output sync.Mutex
+	send := func(reply response) {
+		output.Lock()
+		defer output.Unlock()
+		if encoder.Encode(reply) != nil {
+			cancel()
+		}
+	}
+	var running sync.WaitGroup
+	slots := map[string]chan struct{}{"sample": make(chan struct{}, 1), "processes": make(chan struct{}, 1), "speedTest": make(chan struct{}, 1)}
+	for reader.Scan() {
+		if ctx.Err() != nil {
+			break
+		}
+		req, err := parseRequest(reader.Bytes())
+		if err != nil {
+			cancel()
+			running.Wait()
+			return err
+		}
+		slot, ok := slots[req.Op]
+		if !ok {
+			send(response{Version: protocolVersion, ID: req.ID, Error: "unsupported"})
+			continue
+		}
+		select {
+		case slot <- struct{}{}:
+			running.Go(func() {
+				result := c.respond(ctx, req)
+				<-slot
+				send(result)
+			})
+		default:
+			send(response{Version: protocolVersion, ID: req.ID, Error: "busy"})
+		}
+	}
+	cancel()
+	running.Wait()
+	return reader.Err()
+}
+
+func run(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: fleetbar-agent sample | stdio | version")
+	}
+	if args[0] == "version" {
+		fmt.Println(version)
+		return nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return errors.New("no home directory")
+	}
+	cfg, err := readConfig(home)
+	if err != nil {
+		return err
+	}
+	c := collector{cfg: cfg, speed: speedTests{dir: filepath.Join(home, ".local", "state", "fleetbar"), measure: measureSpeed}}
+	ctx := context.Background()
+	switch args[0] {
+	case "sample":
+		m, err := c.sample(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(m)
+	case "stdio":
+		return serve(ctx, &c, os.Stdin, os.Stdout)
+	default:
+		return errors.New("usage: fleetbar-agent sample | stdio | version")
+	}
+}
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "fleetbar-agent:", err)
+		os.Exit(1)
+	}
+}

@@ -1,0 +1,114 @@
+<p align="center">
+  <img src="docs/images/icon.png" width="100" alt="">
+</p>
+<h1 align="center">FleetBar</h1>
+<p align="center">
+  <strong>See your Mac and your servers from the menu bar.</strong><br>
+  Native macOS app · Direct SSH connections · MIT
+</p>
+<p align="center">
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/FleetBar-v0.1.0-beta.1-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.1">Remote agents</a> &nbsp;·&nbsp;
+  <a href="README.es.md">Español</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fleet-dark.png">
+  <img src="docs/images/fleet-light.png" width="100%" alt="FleetBar overview of five machines alongside a Linux build server with 16 logical CPU charts, memory, temperature, disk and live network traffic">
+</picture>
+<p align="center"><sub>Native FleetBar panels with demonstration data. The beta interface is in Spanish.</sub></p>
+
+FleetBar shows your Mac immediately. Add a Linux server, a NAS or another Mac with an SSH alias. A small agent runs on each machine while you monitor it. There’s no account, central server or machine quota.
+
+- **Spot a bottleneck.** Expand CPU for one chart per logical processor. Hover to compare the same instant across charts.
+- **See what’s busy.** Open **Procesos** to rank up to ten processes by CPU or resident memory. Pause the list to read it.
+- **Catch a nearly full disk.** Used percentage and remaining space have independent warnings. See used and total GiB in the detail view.
+- **Watch traffic.** Check live download and upload rates. Optionally configure ping, packet loss and a manual throughput test.
+- **Make it yours.** Use the gear to choose summary fields, rename hosts locally or pin one CPU percentage to the menu bar.
+
+<details>
+<summary>See the process list and display settings</summary>
+<br>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/processes-dark.png">
+    <img src="docs/images/processes-light.png" width="46%" alt="Processes sorted by CPU with PID and memory">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+    <img src="docs/images/settings-light.png" width="46%" alt="Metric checkboxes with a preview of the machine row">
+  </picture>
+</p>
+</details>
+
+## Start on your Mac
+
+1. Download [FleetBar 0.1.0 Beta 1 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/FleetBar-v0.1.0-beta.1-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
+2. Unzip it, move `FleetBar.app` to Applications and open it. Click the waveform icon in the menu bar. **Este Mac** is ready to use.
+
+> [!IMPORTANT]
+> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/SHA256SUMS) are available for every download.
+
+## Add a remote host
+
+**1. Check SSH from your Mac.** Use an alias you already trust, such as `studio`. Put the user and port in `~/.ssh/config`. Confirm the host key on first login and check that this command works without a prompt.
+
+```sh
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes studio uname -sm
+```
+
+**2. Choose the remote agent.** Download and extract the matching archive on your Mac.
+
+| Output of `uname -sm` | Download |
+| --- | --- |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-linux-amd64.tar.gz) |
+| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-linux-arm64.tar.gz) |
+| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-darwin-universal.tar.gz) |
+
+**3. Install from the extracted folder.** Replace `studio` with your SSH alias. The script installs a single executable under `~/.local/bin` on the remote machine. It needs no `sudo`.
+
+```sh
+./install.sh studio
+```
+
+**4. Open FleetBar → Equipos → Añadir.** Enter the alias as it appears in your SSH configuration. The shortcut for **Equipos** is ⌘N.
+
+The [agent guide](service/README.md) includes sample SSH settings, network configuration, troubleshooting, upgrades and removal.
+
+## What runs where
+
+| Component | Role |
+| --- | --- |
+| [`mac/`](mac/) | SwiftUI and AppKit menu bar app. Keeps up to five minutes of chart samples in memory. |
+| [`service/`](service/) | Go agent for Linux and macOS. Reports metrics over standard input and output, locally or through SSH. It opens no listening socket. |
+
+FleetBar reuses a session per monitored host. It polls about every five seconds while open and every ten seconds if a CPU is pinned with the panel closed. With no CPU pinned, closing the panel stops polling. An explicitly started speed test can finish in the background.
+
+Process names and PIDs are requested only while viewing **Procesos**. Command-line arguments are excluded. Your system SSH client handles credentials. The app keeps aliases, display names and preferences on your Mac.
+
+**Optional network tests are off by default.** Interface rates show current traffic in bytes per second. **Medir** measures throughput in Mbps to a LibreSpeed backend you configure. One click starts the test and can transfer up to **1 GiB** of payload per run. See [network settings and limits](service/README.md#choose-what-to-measure).
+
+## Build from source
+
+Use a Mac with Xcode, Swift 6 or newer and Go 1.26 or newer. Select Xcode as your active developer directory.
+
+```sh
+git clone https://github.com/Angel-M-R/FleetBar.git
+cd FleetBar
+./mac/Scripts/build-app.sh
+open mac/dist/FleetBar.app
+```
+
+From this checkout, `./service/install.sh studio` builds or selects the right agent for your SSH host. To run the tests, build the app first and use the following commands.
+
+```sh
+(cd service && go vet ./... && go test -race ./...)
+(cd mac && FLEETBAR_AGENT="$PWD/dist/FleetBar.app/Contents/Helpers/fleetbar-agent" swift test)
+```
+
+Use `./scripts/package.sh` to generate the universal app, remote archives and checksums locally. [Development notes](docs/development.md) cover integration tests and screenshot generation.
+
+## License
+
+[MIT](LICENSE) © 2026 Angel-M-R. See the [third-party notices](service/THIRD_PARTY_NOTICES.txt) for bundled dependencies.

@@ -1,0 +1,157 @@
+import Foundation
+import Testing
+
+@testable import FleetCore
+
+@Test func sshUsesOnlyASingleValidatedDestination() throws {
+    for s in [
+        "", "-oProxyCommand=foo", "@box", "john@host", "a b", "a:b", "a\nb", "a/b", "$(id)",
+        "foo;bar", String(repeating: "x", count: 129),
+    ] {
+        #expect(RemoteHost(alias: s) == nil)
+        #expect(throws: AgentError.setup) { try AgentCommand.ssh(s) }
+    }
+    let alias = "Mac-1.lab_2"
+    let command = try AgentCommand.ssh(alias)
+    #expect(command.program.path == "/usr/bin/ssh")
+    #expect(command.arguments.suffix(3) == ["--", alias, #"exec "$HOME/.local/bin/fleetbar-agent" stdio"#])
+    for option in [
+        "BatchMode=yes", "StrictHostKeyChecking=yes", "ForwardAgent=no", "ForwardX11=no",
+        "ClearAllForwardings=yes", "PermitLocalCommand=no", "RemoteCommand=none",
+    ] {
+        #expect(command.arguments.contains(option))
+    }
+}
+
+private func fixture(_ script: String) -> AgentSession {
+    AgentSession(
+        command: AgentCommand(
+            program: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "read -r request || exit 1\n" + script]))
+}
+
+@Test func sessionRejectsInvalidProtocolAndCorrelations() async {
+    for line in [
+        "garbage", #"{"id":2,"v":1,"result":22}"#, #"{"id":1,"v":2,"result":22}"#,
+        #"{"id":1,"v":1,"result":"unreadable"}"#,
+    ] {
+        let session = fixture("printf '%s\\n' '\(line)'")
+        await #expect(throws: AgentError.invalidResponse) {
+            try await session.request(.sample, as: Int.self)
+        }
+        await session.close()
+    }
+    let large = fixture("printf '%140000s\\n' ' '")
+    await #expect(throws: AgentError.invalidResponse) {
+        try await large.request(.sample, as: Int.self)
+    }
+    await large.close()
+}
+
+@Test func timeoutResetsTheChildAndBusyPollsShareOneReply() async throws {
+    let stalled = fixture("read -r more")
+    await #expect(throws: AgentError.unavailable) {
+        try await stalled.request(.sample, as: Int.self, timeout: .milliseconds(90))
+    }
+    await stalled.close()
+
+    let session = fixture(
+        #"""
+        sleep 0.1
+        printf '%s\n' '{"id":1,"v":1,"result":22}'
+        """#)
+    async let a = session.request(.sample, as: Int.self)
+    async let b = session.request(.sample, as: Int.self)
+    let pair = try await [a, b]
+    #expect(pair == [22, 22])
+    await session.close()
+}
+
+@Test func sessionPassesSpeedErrorsThrough() async {
+    let session = fixture(#"printf '%s\n' '{"v":1,"id":1,"error":"uploadTooLarge"}'"#)
+    await #expect(throws: SpeedTestIssue.uploadTooLarge) {
+        try await session.request(.speedTest, as: SpeedTestResult.self)
+    }
+    await session.close()
+}
+
+private let binary = ProcessInfo.processInfo.environment["FLEETBAR_AGENT"]
+private let sshConfig = ProcessInfo.processInfo.environment["FLEETBAR_SSH_TEST_CONFIG"]
+
+private func isolatedHelper(_ binary: String, home: URL) -> AgentCommand {
+    AgentCommand(
+        program: URL(fileURLWithPath: "/usr/bin/env"),
+        arguments: ["HOME=\(home.path)", binary, "stdio"])
+}
+
+@Test(.enabled(if: binary != nil))
+func bundledAgentStreamsAndRecoversFromClosedSession() async throws {
+    let binary = try #require(binary)
+    let home = try temporaryHome()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let helper = isolatedHelper(binary, home: home)
+    let client = AgentClient(command: { alias in
+        if alias == "missing" {
+            return AgentCommand(program: URL(fileURLWithPath: "/usr/bin/false"), arguments: [])
+        }
+        return helper
+    })
+    let host = try #require(RemoteHost(alias: "studio"))
+    let missing = try #require(RemoteHost(alias: "missing"))
+    let first = try await client.load(remotes: [host, missing])
+    #expect(first.machines.map(\.id) == [AgentClient.localID, host.id, missing.id])
+    #expect(first.machines.map(\.status) == [.online, .online, .offline])
+    let local = try #require(first.machines.first)
+    let cpu = try #require(local.cpu)
+    #expect(cpu.cores > 0)
+    #expect(cpu.logicalPercent?.count == cpu.cores)
+    #expect(local.memory != nil && local.disk != nil)
+    #expect(local.network?.speedTestSupported == false)
+    #expect(local.network?.probedAt == nil)
+
+    async let refresh = client.load(remotes: [host])
+    async let ranking = client.topProcesses(machineID: host.id)
+    let (second, lists) = try await (refresh, ranking)
+    #expect(second.machines.map(\.status) == [.online, .online])
+    #expect(lists.machineId == host.id)
+    #expect(!lists.byCpu.isEmpty && lists.byCpu.count <= 10)
+    #expect(lists.byMemory.map(\.rssBytes) == lists.byMemory.map(\.rssBytes).sorted(by: >))
+    await #expect(throws: AgentError.unavailable) { try await client.topProcesses(machineID: missing.id) }
+    await #expect(throws: AgentError.forbidden) {
+        try await client.runSpeedTest(machineID: host.id)
+    }
+    await client.close()
+    let third = try await client.load(remotes: [])
+    #expect(third.machines.map(\.status) == [.online])
+    await client.close()
+}
+
+private func temporaryHome() throws -> URL {
+    let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: home, withIntermediateDirectories: false)
+    return home
+}
+
+// Optional end-to-end check with a disposable Linux host named "fixture".
+// Its isolated SSH config must pin the host key and provide noninteractive auth.
+@Test(.enabled(if: binary != nil && sshConfig != nil))
+func realSSHReadsLinuxMetricsAndProcesses() async throws {
+    let binary = try #require(binary)
+    let config = try #require(sshConfig)
+    let home = try temporaryHome()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let host = try #require(RemoteHost(alias: "fixture"))
+    let client = AgentClient(command: { alias in
+        guard let alias else { return isolatedHelper(binary, home: home) }
+        let base = try AgentCommand.ssh(alias)
+        return AgentCommand(program: base.program, arguments: ["-F", config] + base.arguments)
+    })
+    let snapshot = try await client.load(remotes: [host])
+    #expect(snapshot.machines.map(\.os) == ["darwin", "linux"])
+    let linux = try #require(snapshot.machines.last)
+    #expect(linux.cpu?.logicalPercent?.isEmpty == false)
+    #expect(linux.memory != nil && linux.disk != nil)
+    let list = try await client.topProcesses(machineID: host.id)
+    #expect(list.machineId == host.id && !list.byMemory.isEmpty)
+    await client.close()
+}
