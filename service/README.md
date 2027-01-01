@@ -90,7 +90,9 @@ The `volume` setting selects the primary filesystem shown in the summary. Expand
 
 Send `{"v":1,"id":2,"op":"disks"}` over the existing pipe. Each mounted volume has an `id`, a short `name`, a `primary` flag, a physical `disk` when known, and `totalBytes`, `availableBytes` and `reservedBytes`. Subtract available and reserved bytes from total bytes to get used bytes. A drive without mounted volumes has only `disk` and `totalBytes`. Each list has a limit of 32 entries. A partial reply can also mean a drive disappeared during the scan.
 
-Linux reads `/proc/self/mountinfo`. When `lsblk` is on the agent’s `PATH`, it adds device names and unmounted disks and identifies mappings backed by disk images. macOS uses `diskutil` to match volumes to physical stores, including custom mount points. APFS volumes sharing capacity appear once, as do repeated Linux bind mounts. Network shares and system helper volumes are excluded. The protocol accepts no paths and never mounts a drive.
+On Linux, FleetBar reads `/proc/self/mountinfo` and lists each filesystem once, even if it has several bind mounts. When `lsblk` is on the agent’s `PATH`, FleetBar also uses it to show device names and unmounted disks and to **identify and exclude mappings backed by disk images**. Without `lsblk`, mounted filesystems still appear, but the agent may be unable to recognize an image behind a mapped device.
+
+On macOS, FleetBar uses `diskutil` to match volumes to physical stores, including custom mount points. APFS volumes sharing capacity appear once. Both platforms exclude network shares and system helper volumes. The protocol accepts no paths and never mounts a drive.
 
 Closing the disk list cancels the last reader. A client can send `{"v":1,"id":2,"op":"cancelDisks"}` with the original scan ID. This is a one-way signal. The scan still produces a single reply, which the client should discard. Other operations continue on the same connection.
 
