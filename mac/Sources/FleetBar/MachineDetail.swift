@@ -6,6 +6,7 @@ struct MachineDetail: View {
     let machine: Machine
     let now: Date
     @State var cpuExpanded = false
+    var revealDisks: () -> Void = {}
     @State private var editing = false
     @State private var name = ""
     @FocusState private var nameFocused: Bool
@@ -57,9 +58,15 @@ struct MachineDetail: View {
                     reading: ReadingText.degrees(sample?.temperature),
                     caption: sample?.temperature == nil ? "Sensor no disponible" : "Máxima entre los sensores")
                 Divider()
-                DiskReading(gib: sample?.freeSpace, usage: sample?.diskUsage, detailed: true)
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.vertical, 10)
+                DiskSection(
+                    monitor: model.disks, expanded: $model.showingDisks,
+                    supported: machine.disksSupported == true,
+                    free: sample?.freeSpace, usage: sample?.diskUsage, retry: model.refresh, reveal: revealDisks
+                )
+                .font(.system(size: 13, weight: .medium))
+                .padding(.vertical, 10)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(DiskSection.anchor)
                 if let network = sample?.network {
                     Divider()
                     NetworkDetail(model: model, machine: machine, network: network, history: history, now: now)

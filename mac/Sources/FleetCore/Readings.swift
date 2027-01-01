@@ -88,6 +88,7 @@ public struct Machine: Decodable, Identifiable, Sendable {
     public let disk: Disk?
     public let network: NetworkReading?
     public let processesSupported: Bool?
+    public let disksSupported: Bool?
 
     public var operatingSystem: String {
         switch os {

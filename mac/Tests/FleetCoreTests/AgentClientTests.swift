@@ -75,6 +75,62 @@ private func fixture(_ script: String) -> AgentSession {
     await session.close()
 }
 
+@Test func canceledDiskReaderStopsOnlyItsScanAndDrainsTheLateReply() async throws {
+    let home = try temporaryHome()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let started = home.appending(path: "started")
+    let session = fixture(
+        #"""
+        : > '\#(started.path)'
+        read -r cancel || exit 1
+        case "$cancel" in *'"op":"cancelDisks"'*) ;; *) exit 2 ;; esac
+        case "$cancel" in *'"id":1'*) ;; *) exit 3 ;; esac
+        read -r next || exit 1
+        printf '%s\n' '{"id":1,"v":1,"result":11}' '{"id":2,"v":1,"result":22}'
+        read -r sample || exit 1
+        printf '%s\n' '{"id":3,"v":1,"result":33}'
+        """#)
+    let first = Task { try await session.request(.disks, as: Int.self, timeout: .seconds(3)) }
+    let end = ContinuousClock.now.advanced(by: .seconds(2))
+    while !FileManager.default.fileExists(atPath: started.path) && .now < end {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    try #require(FileManager.default.fileExists(atPath: started.path))
+    first.cancel()
+    await #expect(throws: CancellationError.self) { try await first.value }
+    let second = try await session.request(.disks, as: Int.self)
+    let sample = try await session.request(.sample, as: Int.self)
+    #expect(second == 22 && sample == 33)
+    await session.close()
+}
+
+@Test func cancelingOneDiskReaderPreservesTheOtherReader() async throws {
+    let home = try temporaryHome()
+    defer { try? FileManager.default.removeItem(at: home) }
+    let started = home.appending(path: "started")
+    let session = fixture(
+        #"""
+        : > '\#(started.path)'
+        read -r next || exit 1
+        case "$next" in *'"op":"sample"'*) ;; *) exit 2 ;; esac
+        printf '%s\n' '{"id":2,"v":1,"result":22}' '{"id":1,"v":1,"result":11}'
+        """#)
+    let original = Task { try await session.request(.disks, as: Int.self, timeout: .seconds(3)) }
+    let end = ContinuousClock.now.advanced(by: .seconds(2))
+    while !FileManager.default.fileExists(atPath: started.path) && .now < end {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    try #require(FileManager.default.fileExists(atPath: started.path))
+    let duplicate = Task { try await session.request(.disks, as: Int.self) }
+    await Task.yield()
+    duplicate.cancel()
+    await #expect(throws: CancellationError.self) { try await duplicate.value }
+    let sample = try await session.request(.sample, as: Int.self)
+    let disks = try await original.value
+    #expect(sample == 22 && disks == 11)
+    await session.close()
+}
+
 private let binary = ProcessInfo.processInfo.environment["FLEETBAR_AGENT"]
 private let sshConfig = ProcessInfo.processInfo.environment["FLEETBAR_SSH_TEST_CONFIG"]
 
@@ -106,12 +162,16 @@ func bundledAgentStreamsAndRecoversFromClosedSession() async throws {
     #expect(cpu.cores > 0)
     #expect(cpu.logicalPercent?.count == cpu.cores)
     #expect(local.memory != nil && local.disk != nil)
+    #expect(local.disksSupported == true)
     #expect(local.network?.speedTestSupported == false)
     #expect(local.network?.probedAt == nil)
 
     async let refresh = client.load(remotes: [host])
     async let ranking = client.topProcesses(machineID: host.id)
-    let (second, lists) = try await (refresh, ranking)
+    async let inventory = client.listDisks(machineID: host.id)
+    let (second, lists, disks) = try await (refresh, ranking, inventory)
+    let mainVolume = try #require(disks.volumes.first { $0.primary })
+    #expect(mainVolume.usage.capacity.totalGiB == local.disk?.totalGiB)
     #expect(second.machines.map(\.status) == [.online, .online])
     #expect(lists.machineId == host.id)
     #expect(!lists.byCpu.isEmpty && lists.byCpu.count <= 10)
@@ -151,6 +211,11 @@ func realSSHReadsLinuxMetricsAndProcesses() async throws {
     let linux = try #require(snapshot.machines.last)
     #expect(linux.cpu?.logicalPercent?.isEmpty == false)
     #expect(linux.memory != nil && linux.disk != nil)
+    #expect(linux.disksSupported == true)
+    let inventory = try await client.listDisks(machineID: host.id)
+    // The fixture's home can be on a network or virtual filesystem.
+    #expect(inventory.volumes.filter { $0.primary }.count <= 1)
+    #expect(inventory.volumes.allSatisfy { $0.availableGiB <= $0.usage.capacity.totalGiB })
     let list = try await client.topProcesses(machineID: host.id)
     #expect(list.machineId == host.id && !list.byMemory.isEmpty)
     await client.close()

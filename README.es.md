@@ -7,8 +7,8 @@
   App nativa para macOS · Conexión directa por SSH · Licencia MIT
 </p>
 <p align="center">
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/FleetBar-v0.1.0-beta.1-universal.zip"><strong>Descargar para Mac</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.1">Agentes remotos</a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip"><strong>Descargar para Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.2">Agentes remotos</a> &nbsp;·&nbsp;
   <a href="README.md">English</a>
 </p>
 
@@ -22,9 +22,24 @@ Abre FleetBar para ver cómo va tu Mac. Si tienes un servidor Linux, un NAS comp
 
 - **CPU por procesador lógico.** Despliega la CPU y mueve el cursor sobre un gráfico para comparar la carga de todos en el mismo instante.
 - **Procesos.** Ordena los diez que más consumen por CPU o memoria residente. Puedes pausar la lista mientras la lees.
-- **Disco.** Consulta el porcentaje usado, los GiB ocupados del total y el espacio disponible. El porcentaje y el espacio libre tienen avisos independientes.
+- **Disco.** Despliega la sección para ver una barra por volumen local, los GiB usados del total y el espacio libre. El porcentaje y el espacio libre tienen avisos independientes.
 - **Red.** Sigue la bajada y la subida en directo. También puedes activar el ping, la pérdida de paquetes y una prueba de velocidad manual.
 - **Tu resumen.** Elige qué métricas aparecen en la lista con el engranaje. Cambia el nombre de cada equipo o fija su CPU en la barra de menús.
+
+<details>
+<summary>Ver un equipo con varios discos</summary>
+<br>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/disks-dark.png">
+    <img src="docs/images/disks-light.png" width="362" alt="Dos volúmenes en sda, una unidad NVMe y un disco sin montar con su capacidad">
+  </picture>
+</p>
+
+**Principal** identifica el volumen del resumen. Varias particiones pueden pertenecer al mismo disco. En APFS, los volúmenes que comparten espacio aparecen juntos para que la capacidad se cuente una sola vez. Si ves **Sin montar**, solo se conoce el tamaño del disco. FleetBar nunca monta unidades.
+
+Si vienes de la primera beta, instala el agente nuevo en cada equipo remoto para activar el desplegable. Con los agentes anteriores seguirás viendo el resumen.
+</details>
 
 <details>
 <summary>Ver los procesos y los ajustes de la lista</summary>
@@ -44,11 +59,11 @@ Abre FleetBar para ver cómo va tu Mac. Si tienes un servidor Linux, un NAS comp
 
 ## Instalar en el Mac
 
-1. [Descarga FleetBar 0.1.0 Beta 1](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/FleetBar-v0.1.0-beta.1-universal.zip). Requiere macOS 14 o posterior, en Apple Silicon o Intel. El agente de tu Mac ya viene incluido.
+1. [Descarga FleetBar 0.1.0 Beta 2](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip). Requiere macOS 14 o posterior, en Apple Silicon o Intel. El agente de tu Mac ya viene incluido.
 2. Descomprime el ZIP, mueve `FleetBar.app` a Aplicaciones y ábrela. Pulsa el icono de la barra de menús para ver **Este Mac**.
 
 > [!IMPORTANT]
-> Esta versión preliminar tiene firma local y aún no está notarizada por Apple. macOS puede avisar o impedir que se abra. También puedes [compilarla desde el código fuente](#compilar-desde-el-código-fuente). Dispones de las [sumas SHA-256](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/SHA256SUMS) de todas las descargas.
+> Esta versión preliminar tiene firma local y aún no está notarizada por Apple. macOS puede avisar o impedir que se abra. También puedes [compilarla desde el código fuente](#compilar-desde-el-código-fuente). Dispones de las [sumas SHA-256](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/SHA256SUMS) de todas las descargas.
 
 ## Añadir otro equipo
 
@@ -76,9 +91,9 @@ Según la salida del comando, descarga y descomprime el archivo correspondiente 
 
 | Resultado | Agente |
 | --- | --- |
-| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-linux-amd64.tar.gz) |
-| `Linux aarch64` o `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-linux-arm64.tar.gz) |
-| `Darwin arm64` o `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-darwin-universal.tar.gz) |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-amd64.tar.gz) |
+| `Linux aarch64` o `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-arm64.tar.gz) |
+| `Darwin arm64` o `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-darwin-universal.tar.gz) |
 
 ### 3. Instálalo desde el Mac
 

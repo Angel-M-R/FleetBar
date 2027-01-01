@@ -2,7 +2,7 @@
 
 This is the small Go executable bundled with [FleetBar](https://github.com/Angel-M-R/FleetBar). You can also use it on its own. It reads metrics under the current user account. It needs no root privileges, API key, database, open inbound port beyond SSH, or background service.
 
-[Instalación en español](https://github.com/Angel-M-R/FleetBar/blob/main/README.es.md) · [Download packages](https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.1)
+[Instalación en español](https://github.com/Angel-M-R/FleetBar/blob/main/README.es.md) · [Download packages](https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.2)
 
 ## Connect another machine
 
@@ -77,11 +77,24 @@ Every request uses protocol `v` 1, a nonzero unsigned 32-bit `id` and one `op`. 
 
 | Operation | Result |
 | --- | --- |
-| `sample` | OS, CPU with per-logical-processor percentages, memory, disk, network and process support. Unsupported readings are null. |
+| `sample` | OS, CPU with per-logical-processor percentages, memory, primary disk, network, `processesSupported` and `disksSupported`. Unsupported readings are null. |
+| `disks` | On-demand local `volumes`, `unmounted` disks and a `partial` flag. Only request this operation when `disksSupported` is true. |
 | `processes` | `byCpu` and `byMemory` rankings with up to ten entries each, containing PID, executable name, CPU percentage and resident bytes. |
 | `speedTest` | Manual test result with date, throughput in Mbps, bytes and duration. Returns `disabled` until configured. |
 
 The protocol takes no paths, URLs or shell commands. For privacy, process arguments and environment variables are excluded. CPU usage for one fully busy logical processor is 100% in the process list. Linux uses two snapshots of `/proc` about a second apart. macOS uses `ps` and its CPU time weighting. Process visibility depends on the account and OS. CPU temperatures use supported Linux sensors or [go-smc](https://github.com/caseymrm/go-smc) on macOS. Virtual machines and some physical hosts expose no compatible sensor.
+
+## Disk readings
+
+The `volume` setting selects the primary filesystem shown in the summary. Expand **Disco** to request the other local volumes. FleetBar refreshes that list about every 15 seconds while it is open. An older agent still provides the summary. Run the new package’s `install.sh` again for each remote host, then reopen the panel.
+
+Send `{"v":1,"id":2,"op":"disks"}` over the existing pipe. Each mounted volume has an `id`, a short `name`, a `primary` flag, a physical `disk` when known, and `totalBytes`, `availableBytes` and `reservedBytes`. Subtract available and reserved bytes from total bytes to get used bytes. A drive without mounted volumes has only `disk` and `totalBytes`. Each list has a limit of 32 entries. A partial reply can also mean a drive disappeared during the scan.
+
+On Linux, FleetBar reads `/proc/self/mountinfo` and lists each filesystem once, even if it has several bind mounts. When `lsblk` is on the agent’s `PATH`, FleetBar also uses it to show device names and unmounted disks and to **identify and exclude mappings backed by disk images**. Without `lsblk`, mounted filesystems still appear, but the agent may be unable to recognize an image behind a mapped device.
+
+On macOS, FleetBar uses `diskutil` to match volumes to physical stores, including custom mount points. APFS volumes sharing capacity appear once. Both platforms exclude network shares and system helper volumes. The protocol accepts no paths and never mounts a drive.
+
+Closing the disk list cancels the last reader. A client can send `{"v":1,"id":2,"op":"cancelDisks"}` with the original scan ID. This is a one-way signal. The scan still produces a single reply, which the client should discard. Other operations continue on the same connection.
 
 ## Troubleshooting and removal
 

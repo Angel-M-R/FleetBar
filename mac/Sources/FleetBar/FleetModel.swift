@@ -64,16 +64,21 @@ final class FleetModel: ObservableObject {
     @Published var selectedID: UUID? {
         didSet {
             guard oldValue != selectedID else { return }
+            showingDisks = false
             tab = .summary
             didChange?()
         }
     }
     @Published var tab: MachineTab = .summary {
-        didSet { updateProcesses() }
+        didSet {
+            if tab != .summary { showingDisks = false }
+            updateProcesses()
+        }
     }
     @Published var showingSettings = false {
         didSet {
             guard oldValue != showingSettings else { return }
+            if showingSettings { showingDisks = false }
             updateProcesses()
             didChange?()
         }
@@ -88,6 +93,10 @@ final class FleetModel: ObservableObject {
     @Published private(set) var remotes: [RemoteHost]
     @Published private(set) var fields: Set<RowMetric>
     let processes: ProcessMonitor
+    let disks: DiskMonitor
+    @Published var showingDisks = false {
+        didSet { updateDisks() }
+    }
     @Published var keepOpen = false {
         didSet { didChange?() }
     }
@@ -106,6 +115,7 @@ final class FleetModel: ObservableObject {
 
     init(
         defaults: UserDefaults = .standard,
+        readDisks: DiskMonitor.Reader? = nil,
         readProcesses: ProcessMonitor.Reader? = nil,
         speedTest: (@Sendable (UUID) async throws -> SpeedTestResult)? = nil,
         load: (@Sendable () async throws -> FleetSnapshot)? = nil
@@ -117,6 +127,7 @@ final class FleetModel: ObservableObject {
         let saved = defaults.data(forKey: "remoteHosts") ?? Data()
         remotes = (try? JSONDecoder().decode([RemoteHost].self, from: saved)) ?? []
         processes = ProcessMonitor(read: readProcesses ?? { try await client.topProcesses(machineID: $0) })
+        disks = DiskMonitor(read: readDisks ?? { try await client.listDisks(machineID: $0) })
         self.load = { remotes in
             if let load { return try await load() }
             return try await client.load(remotes: remotes)
@@ -173,6 +184,17 @@ final class FleetModel: ObservableObject {
         didChange?()
     }
 
+    private func updateDisks(force: Bool = false) {
+        guard visible, !sleeping, !showingSettings, showingDisks, tab == .summary,
+            let machine = selected, machine.disksSupported == true,
+            fleet.condition(of: machine, at: .now) == .live
+        else {
+            disks.follow(nil)
+            return
+        }
+        disks.follow(machine.id, force: force)
+    }
+
     private func updateProcesses(force: Bool = false) {
         guard visible, !sleeping, !showingSettings, tab == .processes, let machine = selected,
             machine.processesSupported == true, fleet.condition(of: machine, at: .now) == .live
@@ -217,12 +239,16 @@ final class FleetModel: ObservableObject {
 
     func sleep(_ sleeping: Bool) {
         self.sleeping = sleeping
-        if sleeping { processes.follow(nil) }
+        if sleeping {
+            processes.follow(nil)
+            disks.follow(nil)
+        }
         schedule(refreshImmediately: !sleeping)
     }
 
     func refresh() {
         updateProcesses(force: true)
+        updateDisks(force: true)
         schedule(refreshImmediately: true)
     }
 
@@ -313,6 +339,7 @@ final class FleetModel: ObservableObject {
             fleet.fail(error as? AgentError ?? .network)
         }
         updateProcesses()
+        updateDisks()
         refreshing = false
         didChange?()
     }

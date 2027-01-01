@@ -84,6 +84,16 @@ struct DiskReading: View {
     var usage: DiskUsage?
     var detailed = false
     var showFree = true
+    var disclosure = false
+    var volume: DiskInventory.Volume?
+    private var title: String {
+        guard let volume else { return "Disco" }
+        return volume.name == "/" ? "Sistema (/)" : volume.name
+    }
+    private var description: String {
+        guard let volume else { return "Volumen principal" }
+        return [title, volume.primary ? "Principal" : nil, volume.disk].compactMap { $0 }.joined(separator: " · ")
+    }
     private var usageLevel: ReadingLevel { .utilization(usage?.usedPercent) }
     private var freeLevel: ReadingLevel { .freeSpace(gib) }
     private var summary: String {
@@ -102,9 +112,9 @@ struct DiskReading: View {
         .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Disco")
+        .accessibilityLabel(volume == nil ? "Disco" : description)
         .accessibilityValue(summary)
-        .help("Volumen del agente · \(summary)")
+        .help("\(description) · \(summary)")
     }
 
     private var compact: some View {
@@ -113,6 +123,7 @@ struct DiskReading: View {
                 .foregroundStyle(Palette.text(usage == nil && showFree ? freeLevel : usageLevel, normal: .secondary))
             if detailed {
                 Text("Disco").foregroundStyle(Palette.text(freeLevel, normal: .secondary))
+                if disclosure { DiskChevron(expanded: false) }
                 Spacer()
                 alertLabel(freeLevel)
             } else if let usage {
@@ -130,13 +141,31 @@ struct DiskReading: View {
     private func capacityDetail(_ usage: DiskUsage) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 5) {
-                Image(systemName: "internaldrive")
-                Text("Disco")
-                Spacer()
-                alertLabel(usageLevel)
+                if let volume {
+                    Text(verbatim: title).fontWeight(.semibold).truncationMode(.middle)
+                    if volume.primary {
+                        Text("Principal").font(.caption2.weight(.medium))
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(.primary.opacity(0.08), in: Capsule())
+                            .layoutPriority(1)
+                    }
+                    if let disk = volume.disk {
+                        Text(verbatim: disk).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            .truncationMode(.middle).frame(maxWidth: 75, alignment: .leading)
+                    }
+                    Spacer(minLength: 2)
+                    if usageLevel == .critical && freeLevel != .critical { alertMark }
+                } else {
+                    Image(systemName: "internaldrive")
+                    Text("Disco")
+                    if disclosure { DiskChevron(expanded: false) }
+                    Spacer()
+                    alertLabel(usageLevel)
+                }
                 Text(ReadingText.diskPercent(usage))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.text(usageLevel))
+                    .layoutPriority(2)
             }
             UsageBar(
                 value: usage.usedPercent,
@@ -150,7 +179,7 @@ struct DiskReading: View {
             }
             .font(.system(size: 12, weight: .medium))
             .minimumScaleFactor(0.9)
-            if usage.capacity.reservedGiB >= 0.05 {
+            if volume == nil && usage.capacity.reservedGiB >= 0.05 {
                 Text("\(ReadingText.space(usage.capacity.reservedGiB)) reservados por el sistema")
                     .font(.caption).foregroundStyle(.secondary)
             }

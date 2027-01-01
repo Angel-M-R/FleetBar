@@ -47,11 +47,11 @@ struct AgentCommand: Sendable, Equatable {
 }
 
 enum Operation: String, Encodable, Sendable {
-    case sample, processes, speedTest
+    case sample, processes, disks, speedTest
     var timeout: Duration {
         switch self {
         case .sample: .seconds(5)
-        case .processes: .seconds(8)
+        case .processes, .disks: .seconds(8)
         case .speedTest: .seconds(27)
         }
     }
@@ -60,7 +60,7 @@ enum Operation: String, Encodable, Sendable {
 private struct Request: Encodable {
     let v = 1
     let id: UInt32
-    let op: Operation
+    let op: String
 }
 
 private struct Header: Decodable {
@@ -78,7 +78,7 @@ private struct Reply<Payload: Decodable>: Decodable {
 actor AgentSession {
     private struct Pending {
         let operation: Operation
-        var replies: [CheckedContinuation<Data, Error>]
+        var replies: [UUID: CheckedContinuation<Data, Error>]
         let timer: Task<Void, Never>
     }
 
@@ -88,6 +88,9 @@ actor AgentSession {
     private var output: FileHandle?
     private var stream: Task<Void, Never>?
     private var pending: [UInt32: Pending] = [:]
+    // A canceled scan still has exactly one reply on the pipe. Keep only its
+    // correlation ID, so a late reply cannot affect a new scan or a speed test.
+    private var canceledScans: Set<UInt32> = []
     private var id: UInt32 = 0
     private var generation = 0
     private var buffer = Data()
@@ -101,33 +104,65 @@ actor AgentSession {
         try Task.checkCancellation()
         closeWhenIdle = false
         if child == nil { try start() }
-        let data = try await withCheckedThrowingContinuation { (reply: CheckedContinuation<Data, Error>) in
-            // Reopening the popover or manually refreshing can overlap the last poll.
-            // Share a read in flight instead of making the agent reject a duplicate.
-            if let key = pending.first(where: { $0.value.operation == operation })?.key {
-                if operation == .speedTest {
-                    reply.resume(throwing: AgentError.rateLimited)
-                } else {
-                    pending[key]?.replies.append(reply)
+        let reader = UUID()
+        let data = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (reply: CheckedContinuation<Data, Error>) in
+                if Task.isCancelled {
+                    reply.resume(throwing: CancellationError())
+                    return
                 }
-                return
+                // Reopening the popover or manually refreshing can overlap the last poll.
+                // Share a read in flight instead of making the agent reject a duplicate.
+                if let key = pending.first(where: { $0.value.operation == operation })?.key {
+                    if operation == .speedTest {
+                        reply.resume(throwing: AgentError.rateLimited)
+                    } else {
+                        pending[key]?.replies[reader] = reply
+                    }
+                    return
+                }
+                // Bound bookkeeping even if a misbehaving peer never acknowledges cancellation.
+                if operation == .disks && canceledScans.count >= 32 {
+                    reply.resume(throwing: AgentError.unavailable)
+                    return
+                }
+                repeat { id = id == .max ? 1 : id + 1 } while pending[id] != nil || canceledScans.contains(id)
+                let requestID = id
+                let timer = Task { [weak self] in
+                    do { try await Task.sleep(for: timeout ?? operation.timeout) } catch { return }
+                    await self?.expired(requestID)
+                }
+                pending[requestID] = Pending(operation: operation, replies: [reader: reply], timer: timer)
+                send(Request(id: requestID, op: operation.rawValue))
             }
-            id = id == .max ? 1 : id + 1
-            let requestID = id
-            let timer = Task { [weak self] in
-                do { try await Task.sleep(for: timeout ?? operation.timeout) } catch { return }
-                await self?.expired(requestID)
+        } onCancel: {
+            if operation == .disks {
+                Task { await self.cancelDiskRead(reader) }
             }
-            pending[requestID] = Pending(operation: operation, replies: [reply], timer: timer)
-            do {
-                let frame = try JSONEncoder().encode(Request(id: id, op: operation)) + Data([10])
-                try input?.write(contentsOf: frame)
-            } catch { finish(.network) }
         }
+        if operation == .disks { try Task.checkCancellation() }
         guard let decoded = try? FleetSnapshot.decoder.decode(Reply<T>.self, from: data) else {
             throw AgentError.invalidResponse
         }
         return decoded.result
+    }
+
+    private func send(_ request: Request) {
+        do {
+            let frame = try JSONEncoder().encode(request) + Data([10])
+            try input?.write(contentsOf: frame)
+        } catch { finish(.network) }
+    }
+
+    private func cancelDiskRead(_ reader: UUID) {
+        guard let key = pending.first(where: { $0.value.operation == .disks && $0.value.replies[reader] != nil })?.key,
+            let reply = pending[key]?.replies.removeValue(forKey: reader)
+        else { return }
+        reply.resume(throwing: CancellationError())
+        guard pending[key]?.replies.isEmpty == true else { return }
+        pending.removeValue(forKey: key)?.timer.cancel()
+        canceledScans.insert(key)
+        send(Request(id: key, op: "cancelDisks"))
     }
 
     private func start() throws {
@@ -180,17 +215,25 @@ actor AgentSession {
         while let end = buffer.firstIndex(of: 10) {
             let frame = buffer[..<end]
             guard frame.count <= 131_072, let header = try? JSONDecoder().decode(Header.self, from: frame),
-                header.v == 1, let call = pending.removeValue(forKey: header.id)
+                header.v == 1
             else {
+                finish(.invalidResponse)
+                return
+            }
+            if canceledScans.remove(header.id) != nil {
+                buffer.removeSubrange(...end)
+                continue
+            }
+            guard let call = pending.removeValue(forKey: header.id) else {
                 finish(.invalidResponse)
                 return
             }
             call.timer.cancel()
             if let error = header.error {
-                for reply in call.replies { reply.resume(throwing: AgentError.remote(error)) }
+                for reply in call.replies.values { reply.resume(throwing: AgentError.remote(error)) }
             } else {
                 let copy = Data(frame)
-                for reply in call.replies { reply.resume(returning: copy) }
+                for reply in call.replies.values { reply.resume(returning: copy) }
             }
             buffer.removeSubrange(...end)
         }
@@ -229,8 +272,9 @@ actor AgentSession {
         buffer.removeAll()
         for call in pending.values {
             call.timer.cancel()
-            for reply in call.replies { reply.resume(throwing: error) }
+            for reply in call.replies.values { reply.resume(throwing: error) }
         }
         pending.removeAll()
+        canceledScans.removeAll()
     }
 }

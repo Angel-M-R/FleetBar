@@ -75,10 +75,17 @@ struct Panel: View {
                     } else if model.showingSettings {
                         SettingsView(model: model, now: context.date)
                     } else if let machine = model.selected {
-                        ScrollView {
-                            MachineDetail(model: model, machine: machine, now: context.date)
+                        ScrollViewReader { reader in
+                            ScrollView {
+                                MachineDetail(
+                                    model: model, machine: machine, now: context.date,
+                                    revealDisks: {
+                                        reader.scrollTo(DiskSection.anchor, anchor: .top)
+                                    }
+                                )
                                 .id(machine.id)
                                 .frame(minHeight: max(machine.network == nil ? 410 : 525, bodyHeight))
+                            }
                         }
                         .id(model.tab)
                         .scrollBounceBehavior(.basedOnSize)
