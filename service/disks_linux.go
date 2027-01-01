@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -34,9 +36,23 @@ var (
 
 func linuxMounts(table string, blocks []linuxBlock) ([]mount, []idleDisk) {
 	parents := make(map[string]string)
+	excluded := make(map[string]bool)
+	var exclude func(linuxBlock)
+	exclude = func(b linuxBlock) {
+		excluded[b.Key] = true
+		for _, child := range b.Children {
+			exclude(child)
+		}
+	}
 	var idle []idleDisk
 	for _, root := range blocks {
-		if root.Type != "disk" || !deviceName.MatchString(root.Name) || syntheticDevice.MatchString(root.Name) {
+		// The source seen in mountinfo may be /dev/mapper/... even when
+		// an image, rather than a physical disk, backs that mapping.
+		if root.Type == "loop" || syntheticDevice.MatchString(root.Name) {
+			exclude(root)
+			continue
+		}
+		if root.Type != "disk" || !deviceName.MatchString(root.Name) {
 			continue
 		}
 		mounted := false
@@ -60,6 +76,7 @@ func linuxMounts(table string, blocks []linuxBlock) ([]mount, []idleDisk) {
 		}
 	}
 	var mounts []mount
+	bootDirs := make(map[string]bool)
 	for _, line := range strings.Split(table, "\n") {
 		left, right, ok := strings.Cut(line, " - ")
 		if !ok {
@@ -71,15 +88,20 @@ func linuxMounts(table string, blocks []linuxBlock) ([]mount, []idleDisk) {
 		}
 		key, dir := fields[2], mountEscapes.Replace(fields[4])
 		device, local := strings.CutPrefix(fs[1], "/dev/")
-		if !strings.HasPrefix(dir, "/") || systemMount.MatchString(dir) || ignoredFS.MatchString(fs[0]) || syntheticDevice.MatchString(device) {
+		if excluded[key] || !strings.HasPrefix(dir, "/") || systemMount.MatchString(dir) || ignoredFS.MatchString(fs[0]) || syntheticDevice.MatchString(device) {
 			continue
 		}
 		if !local && !(dir == "/" && fs[0] == "overlay") {
 			continue
 		}
+		// A second OS mounted under /mnt can have its own boot + EFI pair.
+		if strings.HasSuffix(dir, "/boot/efi") {
+			bootDirs[filepath.Dir(dir)] = true
+			continue
+		}
 		mounts = append(mounts, mount{id: key, disk: parents[key], dir: dir, bind: fields[3] != "/"})
 	}
-	return mounts, idle
+	return slices.DeleteFunc(mounts, func(m mount) bool { return bootDirs[m.dir] }), idle
 }
 
 func deviceKey(dir string) string {
@@ -105,23 +127,39 @@ func primaryPath(root string, mounts []mount) string {
 	return ""
 }
 
+func blockCommand(ctx context.Context) *exec.Cmd {
+	path, err := exec.LookPath("lsblk")
+	if err != nil || !filepath.IsAbs(path) {
+		return nil
+	}
+	// Keep loop ancestry in the tree to exclude its mapped children too.
+	cmd := exec.CommandContext(ctx, path, "-J", "-b", "--tree", "-o", "KNAME,TYPE,SIZE,MAJ:MIN,MOUNTPOINT")
+	cmd.Env = []string{"LC_ALL=C"}
+	return cmd
+}
+
+func readBlockTree(ctx context.Context) []linuxBlock {
+	cmd := blockCommand(ctx)
+	if cmd == nil {
+		return nil
+	}
+	var tree struct {
+		Blocks []linuxBlock `json:"blockdevices"`
+	}
+	raw, err := cmd.Output()
+	if err != nil || len(raw) > 2<<20 || json.Unmarshal(raw, &tree) != nil {
+		return nil
+	}
+	return tree.Blocks
+}
+
 func localMounts(ctx context.Context) ([]mount, []idleDisk, error) {
 	table, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		return nil, nil, err
 	}
-	var tree struct {
-		Blocks []linuxBlock `json:"blockdevices"`
-	}
 	// procfs alone is sufficient on minimal systems without util-linux.
-	cmd := exec.CommandContext(ctx, "/usr/bin/lsblk", "-J", "-b", "--tree", "-o", "KNAME,TYPE,SIZE,MAJ:MIN,MOUNTPOINT", "-e", "7,1,11")
-	cmd.Env = []string{"LC_ALL=C"}
-	if raw, err := cmd.Output(); err == nil && len(raw) < 2<<20 {
-		if json.Unmarshal(raw, &tree) != nil {
-			tree.Blocks = nil
-		}
-	}
-	mounts, idle := linuxMounts(string(table), tree.Blocks)
+	mounts, idle := linuxMounts(string(table), readBlockTree(ctx))
 	// Container sysfs sometimes shows hardware outside our device namespace.
 	visible := make([]idleDisk, 0, min(len(idle), maxDiskRows))
 	seen := make(map[string]bool)

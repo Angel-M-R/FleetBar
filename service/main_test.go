@@ -33,7 +33,7 @@ func TestDuplexStream(t *testing.T) {
 	defer replies.Close()
 	c := collector{cfg: config{Volume: t.TempDir()}}
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, &c, reader, writer); writer.Close() }()
+	go func() { done <- serve(ctx, c.respond, reader, writer); writer.Close() }()
 	responseStream := json.NewDecoder(replies)
 	go func() {
 		for i, op := range []string{"sample", "speedTest", "unknown", "disks"} {
@@ -76,7 +76,70 @@ func TestDuplexStream(t *testing.T) {
 
 func TestRejectOversizedCommand(t *testing.T) {
 	input := bytes.NewReader(bytes.Repeat([]byte{'a'}, 8192))
-	if serve(context.Background(), &collector{}, input, io.Discard) == nil {
+	if serve(context.Background(), (&collector{}).respond, input, io.Discard) == nil {
 		t.Fatal("accepted oversized input")
+	}
+}
+
+func TestCancelDiskScanByIDAndReopen(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	reader, requests := io.Pipe()
+	replies, writer := io.Pipe()
+	defer requests.Close()
+	defer replies.Close()
+	started := make(chan struct{})
+	respond := func(work context.Context, r request) response {
+		if r.ID == 1 {
+			close(started)
+			<-work.Done()
+			return response{Version: 1, ID: r.ID, Error: "unavailable"}
+		}
+		return response{Version: 1, ID: r.ID, Result: r.Op}
+	}
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, respond, reader, writer); writer.Close() }()
+	send := func(id uint32, op string) {
+		t.Helper()
+		if err := json.NewEncoder(requests).Encode(request{1, id, op}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	buf := json.NewDecoder(replies)
+	next := func() response {
+		t.Helper()
+		var reply response
+		if err := buf.Decode(&reply); err != nil {
+			t.Fatal(err)
+		}
+		return reply
+	}
+	send(1, "disks")
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("scan did not start")
+	}
+	send(42, "cancelDisks")
+	send(2, "disks")
+	if r := next(); r.ID != 2 || r.Error != "busy" {
+		t.Fatalf("unrelated ID canceled scan: %+v", r)
+	}
+	send(3, "sample")
+	if r := next(); r.ID != 3 || r.Result != "sample" {
+		t.Fatal("another operation was blocked")
+	}
+	send(1, "cancelDisks")
+	send(4, "disks")
+	a, b := next(), next()
+	if a.ID == 4 {
+		a, b = b, a
+	}
+	if a.ID != 1 || a.Error != "unavailable" || b.ID != 4 || b.Result != "disks" || ctx.Err() != nil {
+		t.Fatalf("scan cancellation or reopen failed: %+v %+v", a, b)
+	}
+	requests.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

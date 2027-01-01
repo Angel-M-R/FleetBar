@@ -34,3 +34,21 @@ func TestSharedAPFSAndPhysicalStores(t *testing.T) {
 		t.Fatalf("duplicate APFS or image: %+v", got)
 	}
 }
+
+func TestCustomLocalMountAndOversizedIdleDisk(t *testing.T) {
+	all := []appleDisk{
+		{DeviceIdentifier: "disk0", Size: 1000, MountPoint: "/"},
+		{DeviceIdentifier: "disk1", Size: 3000, Partitions: []appleDisk{
+			{DeviceIdentifier: "disk1s1", MountPoint: "/srv/archive", VolumeName: "Archive"},
+			{DeviceIdentifier: "disk1s2", MountPoint: "/System/Volumes/Preboot"},
+		}},
+		{DeviceIdentifier: "disk2", Size: 1 << 53},
+		{DeviceIdentifier: "disk3", Size: 1<<53 - 1},
+	}
+	mounts, idle := macMounts(all, []string{"disk0", "disk1", "disk2", "disk3"})
+	got := collectDisks(mounts, idle, primaryPath("/srv/archive/data", mounts), constantSpace)
+	if !got.Partial || len(got.Volumes) != 2 || got.Volumes[0].Name != "Archive" || !got.Volumes[0].Primary ||
+		len(got.Unmounted) != 1 || got.Unmounted[0].Disk != "disk3" {
+		t.Fatalf("invalid custom path or byte bound: %+v", got)
+	}
+}

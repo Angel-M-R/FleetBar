@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -25,7 +26,7 @@ func TestSpaceAndDetachedMounts(t *testing.T) {
 	}
 	// A missing or excluded volume should not select the root filesystem.
 	mounts := []mount{{id: "8:1", dir: "/"}}
-	root := primaryPath("/Volumes/Excluded", mounts)
+	root := primaryPath(filepath.Join("/Volumes", dir, "excluded"), mounts)
 	if got := collectDisks(mounts, nil, root, constantSpace); got.Volumes[0].Primary {
 		t.Fatal("marked root as primary when configured on an excluded share")
 	}
@@ -43,19 +44,27 @@ func TestIndependentCapacities(t *testing.T) {
 		{id: "8:2", disk: "sda", dir: "/d", bind: true},
 		{id: "8:4", dir: "/gone"},
 	}
+	spaces := map[string]diskSpace{
+		"8:1": {100000, 1000, 0},
+		"8:2": {200000, 8500, 500},
+		"8:3": {300000, 0, 1200},
+	}
 	reads := 0
 	result := collectDisks(all, nil, "/home/user/cloud", func(m mount) (diskSpace, bool) {
 		reads++
-		if m.dir == "/gone" {
-			return diskSpace{}, false
-		}
-		return constantSpace(m)
+		space, ok := spaces[m.id]
+		return space, ok
 	})
 	if !result.Partial || len(result.Volumes) != 3 || reads != 4 || result.Unmounted == nil {
 		t.Fatalf("wrong volume count or status: %+v", result)
 	}
 	if !result.Volumes[0].Primary || result.Volumes[0].Name != "/home" || result.Volumes[1].Name != "/" || result.Volumes[2].Name != "Back ups" {
 		t.Fatalf("exposed path, duplicated mount or wrong primary: %+v", result)
+	}
+	for _, v := range result.Volumes {
+		if v.diskSpace != spaces[v.ID] {
+			t.Errorf("wrong counters for %s: %+v", v.ID, v.diskSpace)
+		}
 	}
 	result = collectDisks(all[:2], nil, "/homework", constantSpace)
 	if result.Volumes[0].Name != "/" || !result.Volumes[0].Primary {

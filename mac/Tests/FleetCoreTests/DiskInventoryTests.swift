@@ -41,6 +41,7 @@ private let idle = #"{"disk":"sdb","totalBytes":137438953472}"#
         home.replacingOccurrences(of: "/home", with: "bad\\nname"),
         home.replacingOccurrences(of: "252:2", with: "../bad"),
         home.replacingOccurrences(of: "107374182400", with: "0"),
+        home.replacingOccurrences(of: "107374182400", with: "9007199254740992"),
         home.replacingOccurrences(of: "11811160064", with: "107374182400"),
         home.replacingOccurrences(of: "18253611008", with: "-1"),
         home.replacingOccurrences(of: "18253611008", with: "107374182400"),
@@ -49,6 +50,9 @@ private let idle = #"{"disk":"sdb","totalBytes":137438953472}"#
         #expect(throws: DecodingError.self) { try decodeInventory(rows) }
     }
     #expect(throws: DecodingError.self) { try decodeInventory(home, idle: idle + "," + idle) }
+    #expect(throws: DecodingError.self) {
+        try decodeInventory(home, idle: idle.replacingOccurrences(of: "137438953472", with: "9007199254740992"))
+    }
     #expect(throws: DecodingError.self) {
         try decodeInventory(home, idle: idle.replacingOccurrences(of: "sdb", with: "sda"))
     }

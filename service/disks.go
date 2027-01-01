@@ -111,8 +111,15 @@ func collectDisks(mounts []mount, idle []idleDisk, root string, read func(mount)
 		return a.dir < b.dir
 	})
 	out := diskInventory{
-		Volumes: []mountedVolume{}, Unmounted: append([]idleDisk{}, idle[:min(len(idle), maxDiskRows)]...),
+		Volumes: []mountedVolume{}, Unmounted: []idleDisk{},
 		Partial: len(items) > maxDiskRows || len(idle) > maxDiskRows,
+	}
+	for _, unit := range idle[:min(len(idle), maxDiskRows)] {
+		if unit.Total == 0 || unit.Total >= 1<<53 {
+			out.Partial = true
+			continue
+		}
+		out.Unmounted = append(out.Unmounted, unit)
 	}
 	for _, m := range items[:min(len(items), maxDiskRows)] {
 		space, ok := read(m)
@@ -128,6 +135,9 @@ func collectDisks(mounts []mount, idle []idleDisk, root string, read func(mount)
 func listDisks(ctx context.Context, root string) (diskInventory, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return diskInventory{}, err
+	}
 	if root == "" {
 		root, _ = os.UserHomeDir()
 	}
@@ -136,7 +146,16 @@ func listDisks(ctx context.Context, root string) (diskInventory, error) {
 	if err != nil {
 		return diskInventory{}, err
 	}
-	return collectDisks(mounts, idle, primaryPath(root, mounts), mountedSpace), nil
+	if err := ctx.Err(); err != nil {
+		return diskInventory{}, err
+	}
+	result := collectDisks(mounts, idle, primaryPath(root, mounts), func(m mount) (diskSpace, bool) {
+		if ctx.Err() != nil {
+			return diskSpace{}, false
+		}
+		return mountedSpace(m)
+	})
+	return result, ctx.Err()
 }
 
 func matchesPath(root, dir string) bool {

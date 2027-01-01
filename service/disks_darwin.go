@@ -46,8 +46,7 @@ func diskList(ctx context.Context, physical bool) (appleList, error) {
 
 var (
 	partitionSuffix = regexp.MustCompile(`s[0-9]+$`)
-	dataMount       = regexp.MustCompile(`^/Volumes/[^/]+$`)
-	systemMount     = regexp.MustCompile(`^/Volumes/(Recovery|Preboot|VM|Update)$`)
+	systemMount     = regexp.MustCompile(`^/(System/Volumes|private/var/vm|Volumes/(Recovery|Preboot|VM|Update))(/|$)`)
 )
 
 // Resolve APFS containers back to physical stores. The sealed system,
@@ -78,7 +77,7 @@ func macMounts(all []appleDisk, physical []string) ([]mount, []idleDisk) {
 		}
 		for _, part := range parts {
 			dir := part.MountPoint
-			if dir != "/" && (!dataMount.MatchString(dir) || systemMount.MatchString(dir)) {
+			if !filepath.IsAbs(dir) || systemMount.MatchString(dir) {
 				continue
 			}
 			for _, id := range stores {
@@ -108,7 +107,7 @@ func primaryPath(root string, mounts []mount) string {
 	if strings.HasPrefix(root, "/Volumes/") {
 		for _, m := range mounts {
 			if m.dir != "/" && matchesPath(root, m.dir) {
-				return m.dir
+				return root
 			}
 		}
 		return ""

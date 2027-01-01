@@ -1,9 +1,38 @@
 package main
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestBlockToolLookupAndFallback(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	if got := readBlockTree(context.Background()); got != nil {
+		t.Errorf("unexpected tree without lsblk: %+v", got)
+	}
+	// Link to an existing executable, so this also runs with a noexec temp dir.
+	tool := filepath.Join(dir, "lsblk")
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(exe, tool); err != nil {
+		t.Fatal(err)
+	}
+	cmd := blockCommand(context.Background())
+	if cmd == nil || cmd.Path != tool {
+		t.Fatal("did not find lsblk outside /usr/bin")
+	}
+	for _, arg := range cmd.Args {
+		if arg == "-e" || arg == "--exclude" {
+			t.Fatal("loop ancestry must be available")
+		}
+	}
+}
 
 func TestLinuxBlockHierarchy(t *testing.T) {
 	table := strings.Join([]string{
@@ -17,6 +46,8 @@ func TestLinuxBlockHierarchy(t *testing.T) {
 		`8 1 8:33 / /media/user/Back\040ups rw - exfat /dev/sdc1 rw`,
 		"9 1 0:45 / /var/lib/docker/merged rw - overlay overlay rw",
 		"10 1 0:46 / /mnt/remote rw - fuse.sshfs /dev/fuse rw",
+		"11 1 8:34 / /media/user/Back\\040ups/boot rw - ext4 /dev/sdc2 rw",
+		"12 1 8:35 / /media/user/Back\\040ups/boot/efi rw - vfat /dev/sdc3 rw",
 		"malformed",
 	}, "\n")
 	blocks := []linuxBlock{
@@ -44,5 +75,18 @@ func TestLinuxBlockHierarchy(t *testing.T) {
 	multi := collectDisks(mounts, idle, "/home/user", constantSpace)
 	if len(idle) != 0 || multi.Volumes[0].Disk != "" {
 		t.Error("must not guess one parent for a multi-device volume")
+	}
+}
+
+func TestLoopBackedDeviceMapperAndSharedChild(t *testing.T) {
+	table := "1 0 8:1 / / rw - ext4 /dev/sda1 rw\n2 1 252:2 / /mnt/x rw - ext4 /dev/mapper/image rw"
+	image := linuxBlock{Name: "dm-2", Type: "crypt", Key: "252:2", Mount: "/mnt/x"}
+	blocks := []linuxBlock{
+		{Name: "sda", Type: "disk", Key: "8:0", Children: []linuxBlock{{Key: "8:1", Mount: "/"}, image}},
+		{Name: "loop0", Type: "loop", Key: "7:0", Children: []linuxBlock{{Key: "259:7", Children: []linuxBlock{image}}}},
+	}
+	mounts, idle := linuxMounts(table, blocks)
+	if len(mounts) != 1 || mounts[0].dir != "/" || len(idle) != 0 {
+		t.Fatal("indirect image leaked into inventory", mounts, idle)
 	}
 }

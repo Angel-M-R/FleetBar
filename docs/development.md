@@ -44,7 +44,7 @@ out=$(mktemp -d)
 open "$out"
 ```
 
-The overview and CPU detail are in `fleet-light.png` and `fleet-dark.png`. The other captures use the prefixes `disks-`, `processes-` and `settings-`. Keep real hostnames, user names, SSH configuration and production samples out of issues and screenshots.
+The overview and CPU detail are in `fleet-light.png` and `fleet-dark.png`. Review both themes for `disks-`, `disks-closed-`, `disks-panel-`, `processors-disks-`, `processes-` and `settings-`. Keep real hostnames, user names, SSH configuration and production samples out of issues and screenshots.
 
 ## Package locally
 

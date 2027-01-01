@@ -71,7 +71,7 @@ func (c *collector) respond(ctx context.Context, r request) response {
 
 // A slow transfer must not stall normal readings. Only one request per
 // operation can be in flight, and the caller correlates replies by ID.
-func serve(ctx context.Context, c *collector, r io.Reader, w io.Writer) error {
+func serve(ctx context.Context, respond func(context.Context, request) response, r io.Reader, w io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reader := bufio.NewScanner(r)
@@ -88,8 +88,13 @@ func serve(ctx context.Context, c *collector, r io.Reader, w io.Writer) error {
 	var running sync.WaitGroup
 	slots := map[string]chan struct{}{
 		"sample": make(chan struct{}, 1), "processes": make(chan struct{}, 1),
-		"disks": make(chan struct{}, 1), "speedTest": make(chan struct{}, 1),
+		"speedTest": make(chan struct{}, 1),
 	}
+	// A scan may be reopened while the previous subprocess is exiting.
+	var scanID uint32
+	var scan context.Context
+	var cancelScan context.CancelFunc
+	scanSlot := make(chan struct{}, 1)
 	for reader.Scan() {
 		if ctx.Err() != nil {
 			break
@@ -100,6 +105,34 @@ func serve(ctx context.Context, c *collector, r io.Reader, w io.Writer) error {
 			running.Wait()
 			return err
 		}
+		switch req.Op {
+		case "cancelDisks":
+			// A one-way signal for the original ID, never a second reply.
+			if scanID == req.ID && cancelScan != nil {
+				cancelScan()
+			}
+			continue
+		case "disks":
+			if scan != nil && scan.Err() == nil {
+				send(response{Version: protocolVersion, ID: req.ID, Error: "busy"})
+				continue
+			}
+			work, stop := context.WithCancel(ctx)
+			scanID, scan, cancelScan = req.ID, work, stop
+			running.Go(func() {
+				select {
+				case scanSlot <- struct{}{}:
+					result := respond(work, req)
+					<-scanSlot
+					stop()
+					send(result)
+				case <-work.Done():
+					stop()
+					send(response{Version: protocolVersion, ID: req.ID, Error: "unavailable"})
+				}
+			})
+			continue
+		}
 		slot, ok := slots[req.Op]
 		if !ok {
 			send(response{Version: protocolVersion, ID: req.ID, Error: "unsupported"})
@@ -108,7 +141,7 @@ func serve(ctx context.Context, c *collector, r io.Reader, w io.Writer) error {
 		select {
 		case slot <- struct{}{}:
 			running.Go(func() {
-				result := c.respond(ctx, req)
+				result := respond(ctx, req)
 				<-slot
 				send(result)
 			})
@@ -147,7 +180,7 @@ func run(args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(m)
 	case "stdio":
-		return serve(ctx, &c, os.Stdin, os.Stdout)
+		return serve(ctx, c.respond, os.Stdin, os.Stdout)
 	default:
 		return errors.New("usage: fleetbar-agent sample | stdio | version")
 	}
