@@ -32,7 +32,7 @@ FLEETBAR_SSH_TEST_CONFIG="/absolute/path/to/fixture-config" \
 swift test --filter realSSHReadsLinuxMetricsAndProcesses
 ```
 
-Only that integration test uses the SSH fixture. It reads a sample and a process list. It never installs software or starts a speed test.
+Only that integration test uses the SSH fixture. It reads a sample, a local disk inventory and a process list. It never installs software or starts a speed test.
 
 ## Refresh the screenshots
 
@@ -40,17 +40,17 @@ The screenshot tests render the actual SwiftUI views with generated sample histo
 
 ```sh
 out=$(mktemp -d)
-(cd mac && FLEETBAR_RENDER_DIR="$out" swift test --filter 'renderReadme|renderCPUProcessesAndSettings')
+(cd mac && FLEETBAR_RENDER_DIR="$out" swift test --filter 'renderReadme|renderCPUProcessesAndSettings|renderDiskDisclosure')
 open "$out"
 ```
 
-The overview and CPU detail are in `fleet-light.png` and `fleet-dark.png`. The other four captures use the prefixes `processes-` and `settings-`. Keep real hostnames, user names, SSH configuration and production samples out of issues and screenshots.
+The overview and CPU detail are in `fleet-light.png` and `fleet-dark.png`. The other captures use the prefixes `disks-`, `processes-` and `settings-`. Keep real hostnames, user names, SSH configuration and production samples out of issues and screenshots.
 
 ## Package locally
 
 ```sh
 ./scripts/package.sh
-(cd dist/v0.1.0-beta.1 && shasum -a 256 -c SHA256SUMS)
+(cd dist/v0.1.0-beta.2 && shasum -a 256 -c SHA256SUMS)
 ```
 
 The script reads the release version from the agent, checks it against `CFBundleShortVersionString` and produces a universal app ZIP, three agent archives and a SHA-256 manifest. It verifies the local signature again after extracting the ZIP. It does not publish to GitHub. Keep [third-party notices](../service/THIRD_PARTY_NOTICES.txt) in sync with the dependencies linked into the binaries.

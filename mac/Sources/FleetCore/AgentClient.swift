@@ -52,6 +52,7 @@ private struct Metrics: Decodable, Sendable {
     let disk: Machine.Disk?
     let network: NetworkReading?
     let processesSupported: Bool
+    let disksSupported: Bool?
 }
 
 private struct Rankings: Decodable, Sendable {
@@ -116,9 +117,14 @@ public actor AgentClient {
                 id: id, name: name, os: data?.os, status: data == nil ? .offline : .online,
                 lastHeartbeatAt: lastSeen[id], ageSeconds: sample.map { max(0, Int(now.timeIntervalSince($0.1))) },
                 cpu: data?.cpu, memory: data?.memory, disk: data?.disk, network: data?.network,
-                processesSupported: data?.processesSupported ?? false)
+                processesSupported: data?.processesSupported ?? false, disksSupported: data?.disksSupported)
         }
         return FleetSnapshot(readAt: now, machines: machines)
+    }
+
+    public func listDisks(machineID: UUID) async throws -> DiskInventory {
+        guard let session = sessions[machineID] else { throw AgentError.unavailable }
+        return try await session.request(.disks, as: DiskInventory.self)
     }
 
     public func topProcesses(machineID: UUID) async throws -> ProcessSnapshot {

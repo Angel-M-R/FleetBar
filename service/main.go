@@ -15,7 +15,7 @@ import (
 	"sync"
 )
 
-const version = "0.1.0-beta.1"
+const version = "0.1.0-beta.2"
 const protocolVersion = 1
 
 type request struct {
@@ -49,6 +49,8 @@ func (c *collector) respond(ctx context.Context, r request) response {
 		reply.Result, err = c.sample(ctx)
 	case "processes":
 		reply.Result, err = processes(ctx)
+	case "disks":
+		reply.Result, err = listDisks(ctx, c.cfg.Volume)
 	case "speedTest":
 		reply.Result, err = c.speed.run(ctx, c.cfg.SpeedURL)
 	default:
@@ -84,7 +86,10 @@ func serve(ctx context.Context, c *collector, r io.Reader, w io.Writer) error {
 		}
 	}
 	var running sync.WaitGroup
-	slots := map[string]chan struct{}{"sample": make(chan struct{}, 1), "processes": make(chan struct{}, 1), "speedTest": make(chan struct{}, 1)}
+	slots := map[string]chan struct{}{
+		"sample": make(chan struct{}, 1), "processes": make(chan struct{}, 1),
+		"disks": make(chan struct{}, 1), "speedTest": make(chan struct{}, 1),
+	}
 	for reader.Scan() {
 		if ctx.Err() != nil {
 			break

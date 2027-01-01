@@ -7,7 +7,7 @@ import Testing
 private let tower = UUID(uuidString: "00000000-0000-4000-8000-000000000075")!
 private let laptop = UUID(uuidString: "00000000-0000-4000-8000-000000000076")!
 
-private func fleetWithCPUs(_ count: Int = 10, supported: Bool = true, age: Int = 0, tick: Int = 0) throws
+func fleetWithCPUs(_ count: Int = 10, supported: Bool = true, age: Int = 0, tick: Int = 0) throws
     -> FleetSnapshot
 {
     let values = [98, 72, 0, 100, 54, 80, 14, 35, 91, 23, 71, 4, 88, 85, 1, 34]
@@ -29,7 +29,7 @@ private func fleetWithCPUs(_ count: Int = 10, supported: Bool = true, age: Int =
            "lastHeartbeatAt":"\(time)","processesSupported":\(supported),
            "cpu":{"cores":\(count),"logicalPercent":[\(logical)],"usedPercent":\(total),"load1m":3.44,"temperatureC":62},
            "memory":{"totalGiB":16,"availableGiB":4,"usedPercent":75},
-           "disk":{"availableGiB":17,"totalGiB":61.41},
+           "disk":{"availableGiB":17,"totalGiB":61.41},"disksSupported":true,
            "network":{"rxBytesPerSecond":12300000,"txBytesPerSecond":845000,"latencyMs":9.2,"packetLossPercent":0,
              "speedTestSupported":true,
              "lastSpeedTest":{"downloadMbps":824.01,"uploadMbps":900.24,"measuredAt":"2026-12-29T10:07:59Z"}}},
@@ -110,7 +110,7 @@ private func sampleProcesses(_ id: UUID) throws -> ProcessSnapshot {
     return try decoder.decode(ProcessSnapshot.self, from: Data(json.utf8))
 }
 
-@MainActor private func loadPanel(_ model: FleetModel) async {
+@MainActor func loadPanel(_ model: FleetModel) async {
     await withCheckedContinuation { ready in
         model.didChange = {
             model.didChange = nil

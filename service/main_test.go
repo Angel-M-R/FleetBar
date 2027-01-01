@@ -10,7 +10,7 @@ import (
 )
 
 func TestStrictFrames(t *testing.T) {
-	for _, bad := range []string{`{}`, `{"v":1,"id":1,"op":"sample","target":"file"}`, `{"v":2,"id":1,"op":"sample"}`, `{"v":1,"id":0,"op":"processes"}`, `{"v":1,"id":1,"op":"sample"}{}`} {
+	for _, bad := range []string{`{}`, `{"v":1,"id":1,"op":"sample","target":"file"}`, `{"v":2,"id":1,"op":"sample"}`, `{"v":1,"id":0,"op":"processes"}`, `{"v":1,"id":1,"op":"sample"}{}`, `{"v":1,"id":1,"op":"disks","path":"/"}`} {
 		if _, err := parseRequest([]byte(bad)); err == nil {
 			t.Fatal("unexpected frame", bad)
 		}
@@ -36,14 +36,14 @@ func TestDuplexStream(t *testing.T) {
 	go func() { done <- serve(ctx, &c, reader, writer); writer.Close() }()
 	responseStream := json.NewDecoder(replies)
 	go func() {
-		for i, op := range []string{"sample", "speedTest", "unknown"} {
+		for i, op := range []string{"sample", "speedTest", "unknown", "disks"} {
 			if err := json.NewEncoder(requests).Encode(request{1, uint32(i + 1), op}); err != nil {
 				return
 			}
 		}
 	}()
 	got := map[uint32]response{}
-	for range 3 {
+	for range 4 {
 		var res response
 		if err := responseStream.Decode(&res); err != nil {
 			t.Fatal(err)
@@ -65,6 +65,10 @@ func TestDuplexStream(t *testing.T) {
 		t.Fatal("missing metrics")
 	}
 	net := payload["network"].(map[string]any)
+	inventory, ok := got[4].Result.(map[string]any)
+	if !ok || payload["disksSupported"] != true || inventory["volumes"] == nil || inventory["unmounted"] == nil || inventory["partial"] == nil {
+		t.Fatal("missing disk inventory")
+	}
 	if net["speedTestSupported"] != false || net["probedAt"] != nil {
 		t.Fatal("unexpected network probe")
 	}

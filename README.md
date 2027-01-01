@@ -7,8 +7,8 @@
   Native macOS app · Direct SSH connections · MIT
 </p>
 <p align="center">
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/FleetBar-v0.1.0-beta.1-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.1">Remote agents</a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.2">Remote agents</a> &nbsp;·&nbsp;
   <a href="README.es.md">Español</a>
 </p>
 
@@ -22,9 +22,24 @@ FleetBar shows your Mac immediately. Add a Linux server, a NAS or another Mac wi
 
 - **Spot a bottleneck.** Expand CPU for one chart per logical processor. Hover to compare the same instant across charts.
 - **See what’s busy.** Open **Procesos** to rank up to ten processes by CPU or resident memory. Pause the list to read it.
-- **Catch a nearly full disk.** Used percentage and remaining space have independent warnings. See used and total GiB in the detail view.
+- **Check each drive.** Expand **Disco** to see a bar for each local volume. Usage and remaining space have independent warnings.
 - **Watch traffic.** Check live download and upload rates. Optionally configure ping, packet loss and a manual throughput test.
 - **Make it yours.** Use the gear to choose summary fields, rename hosts locally or pin one CPU percentage to the menu bar.
+
+<details>
+<summary>See a machine with multiple disks</summary>
+<br>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/disks-dark.png">
+    <img src="docs/images/disks-light.png" width="362" alt="Two volumes on sda, a separate NVMe drive and an unmounted disk with its capacity">
+  </picture>
+</p>
+
+The summary shows your primary volume. In the detail view, **Principal** marks that same volume. Partitions can share a disk, and APFS volumes can share a pool of free space. FleetBar counts shared capacity once. **Sin montar** means only the size is known. FleetBar never mounts a drive.
+
+Upgrading from the first beta? Install the new agent on each remote machine to enable the disk list. Older agents still show the summary.
+</details>
 
 <details>
 <summary>See the process list and display settings</summary>
@@ -44,11 +59,11 @@ FleetBar shows your Mac immediately. Add a Linux server, a NAS or another Mac wi
 
 ## Start on your Mac
 
-1. Download [FleetBar 0.1.0 Beta 1 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/FleetBar-v0.1.0-beta.1-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
+1. Download [FleetBar 0.1.0 Beta 2 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
 2. Unzip it, move `FleetBar.app` to Applications and open it. Click the waveform icon in the menu bar. **Este Mac** is ready to use.
 
 > [!IMPORTANT]
-> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/SHA256SUMS) are available for every download.
+> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/SHA256SUMS) are available for every download.
 
 ## Add a remote host
 
@@ -62,9 +77,9 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes studio uname -sm
 
 | Output of `uname -sm` | Download |
 | --- | --- |
-| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-linux-amd64.tar.gz) |
-| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-linux-arm64.tar.gz) |
-| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.1/fleetbar-agent-v0.1.0-beta.1-darwin-universal.tar.gz) |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-amd64.tar.gz) |
+| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-arm64.tar.gz) |
+| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-darwin-universal.tar.gz) |
 
 **3. Install from the extracted folder.** Replace `studio` with your SSH alias. The script installs a single executable under `~/.local/bin` on the remote machine. It needs no `sudo`.
 

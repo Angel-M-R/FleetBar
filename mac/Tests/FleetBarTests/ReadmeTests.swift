@@ -50,7 +50,7 @@ private actor DemoFeed {
                 ] as [String: Any],
                 "memory": ["totalGiB": 32, "availableGiB": Double(100 - ram) * 0.32, "usedPercent": ram]
                     as [String: Any],
-                "disk": ["availableGiB": free, "totalGiB": capacity], "network": network,
+                "disk": ["availableGiB": free, "totalGiB": capacity], "disksSupported": true, "network": network,
             ]
         }
         let data = try JSONSerialization.data(withJSONObject: ["readAt": time, "machines": hosts])

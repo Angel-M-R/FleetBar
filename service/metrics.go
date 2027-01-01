@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/shirou/gopsutil/v4/cpu"
-	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/load"
 	"github.com/shirou/gopsutil/v4/mem"
 	gnet "github.com/shirou/gopsutil/v4/net"
@@ -22,6 +21,7 @@ type metrics struct {
 	Disk               *volume    `json:"disk"`
 	Network            network    `json:"network"`
 	ProcessesSupported bool       `json:"processesSupported"`
+	DisksSupported     bool       `json:"disksSupported"`
 }
 
 type processor struct {
@@ -157,7 +157,7 @@ func (c *collector) sample(ctx context.Context) (metrics, error) {
 		}
 	}
 	next := readCounters(c.cfg.Interface)
-	m := metrics{OS: runtime.GOOS, CPU: usage(c.previous.cpus, next.cpus), ProcessesSupported: true}
+	m := metrics{OS: runtime.GOOS, CPU: usage(c.previous.cpus, next.cpus), ProcessesSupported: true, DisksSupported: true}
 	m.Network.RX, m.Network.TX = traffic(c.previous, next)
 	c.previous = next
 	if m.CPU != nil {
@@ -174,9 +174,8 @@ func (c *collector) sample(ctx context.Context) (metrics, error) {
 	if root == "" {
 		root, _ = os.UserHomeDir()
 	}
-	if v, err := disk.Usage(root); err == nil && v.Total > 0 && v.Free <= v.Total {
-		reserved := max(0, float64(v.Total)-float64(v.Used)-float64(v.Free))
-		m.Disk = &volume{float64(v.Total) / gib, float64(v.Free) / gib, reserved / gib}
+	if v, ok := readSpace(root); ok {
+		m.Disk = &volume{float64(v.Total) / gib, float64(v.Available) / gib, float64(v.Reserved) / gib}
 	}
 	m.Network.Probe = c.probe.read(ctx, c.cfg.Ping)
 	m.Network.Speed = c.speed.status(c.cfg.SpeedURL)

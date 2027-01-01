@@ -47,11 +47,11 @@ struct AgentCommand: Sendable, Equatable {
 }
 
 enum Operation: String, Encodable, Sendable {
-    case sample, processes, speedTest
+    case sample, processes, disks, speedTest
     var timeout: Duration {
         switch self {
         case .sample: .seconds(5)
-        case .processes: .seconds(8)
+        case .processes, .disks: .seconds(8)
         case .speedTest: .seconds(27)
         }
     }
