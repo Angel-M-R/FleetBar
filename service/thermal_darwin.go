@@ -2,15 +2,18 @@
 
 package main
 
-import (
-	"context"
+/*
+#cgo CFLAGS: -Wno-four-char-constants -Wno-multichar
+#cgo LDFLAGS: -framework IOKit -framework CoreFoundation
+#include "smc_darwin.h"
+*/
+import "C"
 
-	"github.com/caseymrm/go-smc"
-)
+import "context"
 
+// Only the sample operation calls it, which never overlaps.
 func cpuTemperature(_ context.Context) *float64 {
-	v := smc.ReadTemperature()
-	if v > 0 && v <= 130 {
+	if v := float64(C.hottest_cpu()); v > 0 {
 		return &v
 	}
 	return nil

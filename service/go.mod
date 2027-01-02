@@ -3,7 +3,6 @@ module github.com/Angel-M-R/FleetBar/service
 go 1.26.0
 
 require (
-	github.com/caseymrm/go-smc v0.0.0-20260606234205-4a31024c8b63
 	github.com/shirou/gopsutil/v4 v4.26.11
 	golang.org/x/sys v0.50.0
 )
