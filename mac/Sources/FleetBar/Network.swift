@@ -148,8 +148,7 @@ struct NetworkDetail: View {
 
     private var speedTest: some View {
         let result = state.latest(network.lastSpeedTest)
-        // An old reading cannot tell whether a test is still running.
-        let phase = live ? state.displayPhase(for: network, at: now) : state.phase
+        let phase = state.displayPhase(for: network, at: now, live: live)
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text("Velocidad de Internet").font(.system(size: 13, weight: .medium))

@@ -145,9 +145,12 @@ struct Panel: View {
                     Text("Sin conexión").font(.callout).foregroundStyle(.secondary)
                 } else if !model.fleet.machines.isEmpty {
                     let online = model.fleet.onlineCount(at: now)
-                    Text("\(online) de \(model.fleet.machines.count) en línea")
-                        .font(.system(size: 12, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    Text(
+                        online == 0 && model.refreshing
+                            ? "Actualizando…" : "\(online) de \(model.fleet.machines.count) en línea"
+                    )
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
                 }
             }
             if !model.showingSettings && !model.showingHosts {

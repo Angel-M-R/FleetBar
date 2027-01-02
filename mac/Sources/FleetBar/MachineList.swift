@@ -60,7 +60,8 @@ struct MachineList: View {
             condition: model.fleet.condition(of: machine, at: now),
             sample: model.fleet.lastSample(for: machine),
             history: model.fleet.history[machine.id],
-            favorite: model.favoriteID == machine.id, fields: model.fields
+            favorite: model.favoriteID == machine.id, fields: model.fields,
+            refreshing: model.refreshing
         ) {
             model.selectedID = machine.id
         }

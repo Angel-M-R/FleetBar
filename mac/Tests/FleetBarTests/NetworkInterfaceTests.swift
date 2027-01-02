@@ -193,6 +193,10 @@ private actor TestService {
     #expect(state.displayPhase(for: active, at: start) == .measuring)
     state.reconcile(idle, at: start)
     #expect(state.displayPhase(for: idle, at: start) == .checking)
+    #expect(state.displayPhase(for: active, at: start, live: false) == .checking)
+    #expect(
+        state.displayPhase(for: active, at: start.addingTimeInterval(31), live: false)
+            == .failed("No se recibió un resultado nuevo."))
     #expect(
         state.displayPhase(for: idle, at: start.addingTimeInterval(31)) == .failed("No se recibió un resultado nuevo."))
     state.reconcile(done, at: start.addingTimeInterval(33))

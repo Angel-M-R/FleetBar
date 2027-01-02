@@ -22,7 +22,6 @@ class Palette extends ThemeExtension<Palette> {
   Color get temperature => _pick(0x007874, 0x54c9c4);
   Color get download => _pick(0x00689c, 0x57c7ff);
   Color get upload => _pick(0x6444b2, 0xb5a2ff);
-  Color get clock => _pick(0xd97800, 0xff9f2e);
   Color get online => _pick(0x24933f, 0x62cc62);
 
   // Separate foreground and fill shades keep small digits legible.

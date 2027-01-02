@@ -22,8 +22,9 @@ struct SpeedTestState {
 
     // A reply is newer than the running flag from the last five-second heartbeat.
     // The shared cooldown prevents another test from starting during that interval.
-    func displayPhase(for network: NetworkReading, at now: Date) -> Phase {
-        if network.speedTestRunning && (remaining(at: now) == 0 || phase == .checking) {
+    // An old reading cannot tell whether a test is still running.
+    func displayPhase(for network: NetworkReading, at now: Date, live: Bool = true) -> Phase {
+        if live && network.speedTestRunning && (remaining(at: now) == 0 || phase == .checking) {
             return .measuring
         }
         if phase == .checking, let started, now.timeIntervalSince(started) >= 30 {

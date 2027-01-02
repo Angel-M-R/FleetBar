@@ -90,7 +90,7 @@ struct MachineDetail: View {
                 Button("Guardar", action: saveName).controlSize(.small)
                 Button("Cancelar") { editing = false }.controlSize(.small)
             } else {
-                StatusMark(condition: condition)
+                StatusMark(condition: condition, refreshing: model.refreshing)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model.name(for: machine)).font(.headline)
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
