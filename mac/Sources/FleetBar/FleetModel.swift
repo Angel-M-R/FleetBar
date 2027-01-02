@@ -87,7 +87,7 @@ final class FleetModel: ObservableObject {
     @Published var showingHosts = false {
         didSet {
             guard oldValue != showingHosts else { return }
-            if showingHosts { selectedID = nil }
+            if showingHosts { selectedID = nil } else { pairing.cancel() }
             didChange?()
         }
     }
@@ -95,6 +95,7 @@ final class FleetModel: ObservableObject {
     @Published private(set) var fields: Set<RowMetric>
     let processes: ProcessMonitor
     let disks: DiskMonitor
+    let pairing: PairingModel
     @Published var showingDisks = false {
         didSet { updateDisks() }
     }
@@ -117,6 +118,7 @@ final class FleetModel: ObservableObject {
 
     init(
         defaults: UserDefaults = .standard,
+        pairing: PairingModel = PairingModel(),
         readDisks: DiskMonitor.Reader? = nil,
         readProcesses: ProcessMonitor.Reader? = nil,
         endProcess: ProcessMonitor.Ender? = nil,
@@ -124,6 +126,7 @@ final class FleetModel: ObservableObject {
         load: (@Sendable () async throws -> FleetSnapshot)? = nil
     ) {
         self.defaults = defaults
+        self.pairing = pairing
         fields = RowMetric.selection(from: defaults)
         let client = AgentClient()
         self.client = client
@@ -149,6 +152,20 @@ final class FleetModel: ObservableObject {
         favoriteID = defaults.string(forKey: "favoriteID").flatMap(UUID.init(uuidString:))
         aliases = defaults.dictionary(forKey: "machineNames") as? [String: String] ?? [:]
         order = defaults.stringArray(forKey: "machineOrder") ?? []
+        pairing.didChange = { [weak self] in self?.didChange?() }
+    }
+
+    func pairPhone() {
+        let known = Dictionary(uniqueKeysWithValues: machines.map { ($0.id, name(for: $0)) })
+        let places = Dictionary(uniqueKeysWithValues: machines.enumerated().map { ($1.id, $0) })
+        let remote = remotes.map {
+            PairingModel.Target(id: $0.id, name: known[$0.id] ?? aliases[$0.id.uuidString] ?? $0.alias, alias: $0.alias)
+        }
+        let local = PairingModel.Target(
+            id: AgentClient.localID,
+            name: aliases[AgentClient.localID.uuidString] ?? Host.current().localizedName ?? "Mac", alias: nil)
+        pairing.start(
+            targets: remote.sorted { places[$0.id] ?? .max < places[$1.id] ?? .max } + [local])
     }
 
     /// The chosen order first. New machines follow by name.

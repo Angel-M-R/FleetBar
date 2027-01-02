@@ -13,18 +13,33 @@ The phone connects directly to each host over SSH and runs the same [agent](../s
 | Traffic, ping and packet loss | Yes | Yes |
 | Speed test | Yes | Not yet |
 | Choose the metrics in the list | Yes | Not yet |
+| Add your machines with a QR code | Shows it | Scans it |
 | Notifications and widgets | No | Not yet |
 
-## Add a host
+## Add your machines from the Mac
+
+Use this if FleetBar on your Mac already shows them. Both apps must be Beta 6 or later, on the same network or in the same Tailscale network.
+
+1. On the Mac, open **Equipos → Añadir móvil**. macOS may ask whether FleetBar can accept incoming connections. Allow it.
+2. On the phone, tap **Escanear desde el Mac** and point it at the code.
+3. On the Mac, check the phone’s name, choose the machines and click **Autorizar**.
+
+The Mac installs the phone’s key on each machine through your own SSH access. It then sends the phone their addresses, users and fingerprints. Each machine needs the agent already installed, and the phone must be able to reach the same address as the Mac. Machines behind a `ProxyJump` are skipped.
+
+**Este Mac** appears only if Remote Login is on, and you have to select it yourself. It also needs its own agent in `~/.local/bin/fleetbar-agent`.
+
+## Add a host by hand
 
 1. Install the agent on the host [from your computer](../README.md#add-a-remote-host).
-2. In the app, enter its address, SSH user and port. Compare the fingerprint with the one on the host. No credentials are sent before you confirm it.
+2. In the app, choose **Añadir a mano** and enter its address, SSH user and port. Compare the fingerprint with the one on the host. No credentials are sent before you confirm it.
 3. Open **Autorizar este móvil**, send the command to your computer and run it on the host as the same user.
 
 ## Security
 
 - The app creates its own Ed25519 key and keeps it in the iOS Keychain or encrypted with the Android Keystore. It is excluded from backups and never shown. On Android the list of machines is not copied to a new phone either, because that phone needs its own key on each host.
 - The generated `authorized_keys` line uses `restrict` and a forced `command`. That key can only start the agent. It cannot open a shell, forward ports or run anything else. Through the agent, it can [end processes](../service/README.md#end-a-process) of that user, which the app only does after a confirmation.
+- The QR code contains a one-time secret that encrypts the whole exchange with the Mac. It expires after two minutes and works once. The Mac listens only while the code or its confirmation is on screen, and no key is installed until you click **Autorizar**. Do not share the code while it is visible.
+- The camera is used only to read that code, on the phone itself. Google’s barcode library is included, with its usage reporting service removed on Android.
 - A host whose fingerprint changes is blocked until you review it. Passwords are never used.
 - Connections close when the app goes to the background.
 

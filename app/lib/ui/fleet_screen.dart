@@ -8,6 +8,7 @@ import '../core/readings.dart';
 import 'host_screen.dart';
 import 'key_screen.dart';
 import 'machine_screen.dart';
+import 'scan_screen.dart';
 import 'theme.dart';
 import 'trend.dart';
 import 'widgets.dart';
@@ -48,10 +49,20 @@ class FleetScreen extends StatelessWidget {
               tooltip: 'Clave de este móvil',
               onPressed: () => open(context, KeyScreen(phoneKey: fleet.key)),
             ),
-            IconButton(
+            PopupMenuButton<Widget>(
               icon: const Icon(Icons.add),
               tooltip: 'Añadir equipo',
-              onPressed: () => open(context, HostScreen(fleet: fleet)),
+              onSelected: (screen) => open(context, screen),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: ScanScreen(fleet: fleet),
+                  child: const Text('Escanear desde el Mac'),
+                ),
+                PopupMenuItem(
+                  value: HostScreen(fleet: fleet),
+                  child: const Text('Añadir a mano'),
+                ),
+              ],
             ),
           ],
         ),
@@ -135,9 +146,15 @@ class _Welcome extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          FilledButton(
+          FilledButton.icon(
+            icon: const Icon(Icons.qr_code_scanner, size: 20),
+            onPressed: () => open(context, ScanScreen(fleet: fleet)),
+            label: const Text('Escanear desde el Mac'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
             onPressed: () => open(context, HostScreen(fleet: fleet)),
-            child: const Text('Añadir equipo'),
+            child: const Text('Añadir a mano'),
           ),
         ],
       ),

@@ -2,8 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>FleetBar usa la cámara para leer el código que muestra tu Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>FleetBar se conecta por SSH a los equipos de tu red que añadas.</string>
+	<string>FleetBar se conecta a tu Mac y, por SSH, a los equipos de tu red que añadas.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

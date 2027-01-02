@@ -57,7 +57,7 @@ void main() {
 
   testWidgets('adds a host only after its identity is confirmed', (tester) async {
     await launch(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Añadir equipo'));
+    await tester.tap(find.text('Añadir a mano'));
     await settle(tester);
     await tester.tap(find.text('Continuar'));
     await settle(tester);

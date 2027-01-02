@@ -117,7 +117,7 @@ private final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDe
 
     private func update() {
         guard let button = item.button else { return }
-        let behavior: NSPopover.Behavior = model.keepOpen ? .applicationDefined : .transient
+        let behavior: NSPopover.Behavior = model.keepOpen || model.pairing.active ? .applicationDefined : .transient
         if popover.behavior != behavior { popover.behavior = behavior }
         readingExpiry?.cancel()
         readingExpiry = nil
