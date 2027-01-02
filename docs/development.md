@@ -34,6 +34,27 @@ swift test --filter realSSHReadsLinuxMetricsAndProcesses
 
 Only that integration test uses the SSH fixture. It reads a sample, a local disk inventory and a process list. It never installs software or starts a speed test.
 
+## Test the pairing
+
+The phone and the Mac implement the same exchange in [pairing.dart](../app/lib/core/pairing.dart) and [Pairing.swift](../mac/Sources/FleetCore/Pairing.swift). Both unit suites check the same encrypted bytes. Change them together.
+
+To run one against the other, use the disposable SSH fixture described above. The Mac test writes the code to a file and authorizes the phone on `fixture` without asking, so never point it at a real machine.
+
+```sh
+cd mac
+FLEETBAR_PAIRING_CODE_FILE="/absolute/path/to/code" \
+FLEETBAR_SSH_TEST_CONFIG="/absolute/path/to/fixture-config" \
+swift test --filter realPhoneIsAuthorizedOnTheFixture
+```
+
+While it waits, run the phone side from `app/`, on any computer that can reach the Mac. You can also scan the same text as a QR code with the app.
+
+```sh
+flutter test test/pairing_test.dart --dart-define=PAIRING_CODE="$(cat /absolute/path/to/code)"
+```
+
+If the phone cannot connect, check that the macOS firewall allows incoming connections for FleetBar.
+
 ## Refresh the screenshots
 
 The screenshot tests render the actual SwiftUI views with generated sample histories, process names and host labels. Use an empty output directory and review both color schemes before copying them into [images](images/).

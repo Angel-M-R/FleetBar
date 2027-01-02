@@ -26,17 +26,18 @@ struct AgentCommand: Sendable, Equatable {
     let program: URL
     let arguments: [String]
 
+    static let sshOptions = [
+        "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=3",
+        "-o", "ConnectionAttempts=1", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+        "-o", "ForwardX11=no", "-o", "ControlPath=none", "-o", "PermitLocalCommand=no",
+        "-o", "RemoteCommand=none", "-o", "UpdateHostKeys=no",
+    ]
+
     static func ssh(_ alias: String) throws -> Self {
         guard RemoteHost.valid(alias) else { throw AgentError.setup }
         return Self(
             program: URL(fileURLWithPath: "/usr/bin/ssh"),
-            arguments: [
-                "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=3",
-                "-o", "ConnectionAttempts=1", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
-                "-o", "ForwardX11=no", "-o", "ControlPath=none", "-o", "PermitLocalCommand=no",
-                "-o", "RemoteCommand=none", "-o", "UpdateHostKeys=no", "--", alias,
-                #"exec "$HOME/.local/bin/fleetbar-agent" stdio"#,
-            ])
+            arguments: ["-T"] + sshOptions + ["--", alias, #"exec "$HOME/.local/bin/fleetbar-agent" stdio"#])
     }
 
     static var local: Self {

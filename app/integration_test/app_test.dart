@@ -48,7 +48,7 @@ void main() {
     expect((await Fleet.load()).key.publicKey, fleet.key.publicKey, reason: 'the key is stored securely');
     await tester.pumpWidget(FleetBarApp(fleet: fleet));
     await capture(tester, '1-welcome');
-    await tester.tap(find.widgetWithText(FilledButton, 'Añadir equipo'));
+    await tester.tap(find.text('Añadir a mano'));
     await waitFor(tester, find.text('Continuar'));
     final fields = find.byType(TextFormField);
     for (final (index, text) in [_fixture, 'monitor', '2222', 'Fixture'].indexed) {

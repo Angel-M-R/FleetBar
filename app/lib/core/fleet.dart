@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'host.dart';
+import 'pairing.dart';
 import 'readings.dart';
 import 'session.dart';
 import 'ssh.dart';
@@ -218,6 +219,30 @@ class Fleet extends ChangeNotifier {
     if (_timer != null) _tick();
     await _persist();
     return machine;
+  }
+
+  /// Adds the hosts authorized from the Mac. Pairing again refreshes the same
+  /// ones and keeps the names chosen here.
+  Future<void> adopt(List<PairedHost> paired, Future<String> Function(Host) readFingerprint) async {
+    final hosts = await Future.wait([for (final entry in paired) entry.verified(readFingerprint)]);
+    for (final host in hosts) {
+      final known = machines
+          .map((machine) => machine.host)
+          .where((other) => other.sameDestination(host) && other.user == host.user)
+          .firstOrNull;
+      await save(
+        known == null
+            ? host
+            : Host(
+                id: known.id,
+                name: known.name,
+                address: host.address,
+                port: host.port,
+                user: host.user,
+                fingerprint: host.fingerprint,
+              ),
+      );
+    }
   }
 
   Future<void> remove(Machine machine) async {
