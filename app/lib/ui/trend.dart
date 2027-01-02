@@ -48,8 +48,13 @@ class _TrendState extends State<Trend> {
     if (widget.style != TrendStyle.detail) return ExcludeSemantics(child: plot);
     void move(double x) => setState(() => _cursor = x);
     void clear() => setState(() => _cursor = null);
-    return ExcludeSemantics(
+    final values = [for (final sample in widget.samples) ?widget.value(sample)];
+    return Semantics(
+      label: values.isEmpty
+          ? 'Sin lecturas recientes'
+          : 'Últimos cinco minutos: entre ${widget.format(values.reduce(min))} y ${widget.format(values.reduce(max))}',
       child: GestureDetector(
+        excludeFromSemantics: true,
         behavior: HitTestBehavior.opaque,
         onHorizontalDragStart: (details) => move(details.localPosition.dx),
         onHorizontalDragUpdate: (details) => move(details.localPosition.dx),
@@ -153,7 +158,9 @@ class _TrendPainter extends CustomPainter {
       colors.add(style == TrendStyle.sparkline ? latest : _tone(value));
       tip = point;
       final cursor = this.cursor;
-      if (cursor != null && (focus == null || (cursor - x).abs() < (cursor - focus.point.dx).abs())) {
+      // Over a gap there is nothing to read.
+      final near = cursor != null && (cursor - x).abs() <= max(12, width * 7500 / duration);
+      if (near && (focus == null || (cursor - x).abs() < (cursor - focus.point.dx).abs())) {
         focus = (point: point, value: value, time: sample.time);
       }
     }

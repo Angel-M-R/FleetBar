@@ -26,7 +26,7 @@ class Machine {
 
   Host host;
   final AgentSession _session;
-  final history = History();
+  History history = History();
   Sample? _last;
   AgentError? error;
   bool _polling = false;
@@ -104,18 +104,20 @@ class Fleet extends ChangeNotifier {
     }
   }
 
-  void refresh() {
+  /// Completes when every host has answered or failed.
+  Future<void> refresh() {
     for (final machine in machines) {
       machine._next = DateTime.fromMillisecondsSinceEpoch(0);
     }
-    _tick();
+    return Future.wait(_tick());
   }
 
-  void _tick() {
+  List<Future<void>> _tick() {
     final now = DateTime.now();
-    for (final machine in machines) {
-      if (!machine._polling && !machine._next.isAfter(now)) unawaited(_poll(machine));
-    }
+    return [
+      for (final machine in machines)
+        if (!machine._polling && !machine._next.isAfter(now)) _poll(machine),
+    ];
   }
 
   // Hosts are independent, so a slow one never delays the others.
@@ -126,15 +128,20 @@ class Fleet extends ChangeNotifier {
     AgentError? failure;
     try {
       final sample = _decode(await machine._session.request(Operation.sample), Sample.fromJson);
-      machine._last = sample;
-      machine.history.add(sample);
+      if (target.sameMachine(machine.host)) {
+        machine._last = sample;
+        machine.history.add(sample);
+      }
     } on AgentError catch (error) {
       failure = error;
     }
     machine._polling = false;
     // Going to the background or editing the host closes the connection on purpose.
     if (_timer == null || !machines.contains(machine)) return;
-    if (!identical(target, machine.host)) return _tick();
+    if (!identical(target, machine.host)) {
+      _tick();
+      return;
+    }
     machine.error = failure;
     if (failure != null) {
       machine._next = DateTime.now().add(Duration(seconds: failure.retrySeconds));
@@ -181,6 +188,10 @@ class Fleet extends ChangeNotifier {
       machine = _machine(host);
       machines.add(machine);
     } else {
+      if (!machine.host.sameMachine(host)) {
+        machine._last = null;
+        machine.history = History();
+      }
       machine.host = host;
       machine.error = null;
       machine._session.close();

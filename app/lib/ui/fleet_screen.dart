@@ -58,7 +58,7 @@ class FleetScreen extends StatelessWidget {
           child: machines.isEmpty
               ? _Welcome(fleet: fleet)
               : RefreshIndicator(
-                  onRefresh: () async => fleet.refresh(),
+                  onRefresh: fleet.refresh,
                   // Long press to drag. Screen readers get their own actions to move a row.
                   child: ReorderableListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),

@@ -154,9 +154,39 @@ void main() {
     expect(tester.getTopLeft(find.text('nginx')).dy, lessThan(tester.getTopLeft(find.text('postgres')).dy));
     await tester.tap(find.text('Resumen'));
     await settle(tester);
+    // An open section stays open, but is not read behind the process list.
+    await tester.tap(find.text('Disco'));
+    await settle(tester);
+    await tester.tap(find.text('Procesos'));
+    await settle(tester);
+    final hidden = count('disks');
+    await tester.pump(const Duration(seconds: 40));
+    expect(count('disks'), hidden);
+    await tester.tap(find.text('Resumen'));
+    await settle(tester);
+    expect(find.text('3 discos · 2 volúmenes'), findsOneWidget);
     final processes = count('processes');
     await tester.pump(const Duration(seconds: 40));
     expect(count('processes'), processes);
+  });
+
+  testWidgets('a new destination starts without the readings of the old one', (tester) async {
+    await launch(tester, hosts: [host('NAS')]);
+    final machine = fleet.machines.single;
+    Host edited({String? name, String? address}) => Host(
+      id: machine.host.id,
+      name: name ?? machine.host.name,
+      address: address ?? machine.host.address,
+      user: machine.host.user,
+      fingerprint: machine.host.fingerprint,
+    );
+    await fleet.save(edited(name: 'Otro nombre'));
+    expect(machine.history.samples, isNotEmpty);
+    failure = AgentError.unreachable;
+    await fleet.save(edited(address: 'other.local'));
+    expect((machine.lastSeen, machine.history.samples.length), (null, 0));
+    await settle(tester);
+    expect(machine.lastSeen, isNull);
   });
 
   testWidgets('disconnects in the background and returns', (tester) async {

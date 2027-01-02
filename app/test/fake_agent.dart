@@ -12,15 +12,15 @@ class FakeAgent implements AgentChannel {
   final Json? Function(String operation)? respond;
   final requests = <Json>[];
   final _output = StreamController<List<int>>();
-  int? code;
+  final _exitCode = Completer<int?>();
   bool closed = false;
   bool broken = false;
 
-  void sendBytes(List<int> bytes) => _output.add(bytes);
-  void send(String text) => _output.add(utf8.encode(text));
+  void sendBytes(List<int> bytes) => closed ? null : _output.add(bytes);
+  void send(String text) => sendBytes(utf8.encode(text));
   void reply(int id, Json result) => send('${jsonEncode({'v': 1, 'id': id, 'result': result})}\n');
   Future<void> exit(int status) {
-    code = status;
+    _exitCode.complete(status);
     return _output.close();
   }
 
@@ -28,11 +28,11 @@ class FakeAgent implements AgentChannel {
   Stream<List<int>> get output => _output.stream;
 
   @override
-  Future<int?> get exitCode async => code;
+  Future<int?> get exitCode => _exitCode.future;
 
   @override
   void write(List<int> data) {
-    if (broken) throw StateError('closed');
+    if (broken || closed) throw StateError('closed');
     final request = jsonDecode(utf8.decode(data)) as Json;
     requests.add(request);
     final result = respond?.call(request['op'] as String);
@@ -40,7 +40,11 @@ class FakeAgent implements AgentChannel {
   }
 
   @override
-  void close() => closed = true;
+  void close() {
+    closed = true;
+    if (!_exitCode.isCompleted) _exitCode.complete(null);
+    unawaited(_output.close());
+  }
 }
 
 Json sampleJson({double cpu = 54, double ram = 67, double free = 184, String os = 'linux'}) => {

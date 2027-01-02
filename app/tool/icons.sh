@@ -1,5 +1,5 @@
 #!/bin/bash
-# Renders the launcher icons from the Mac app's icon. Needs rsvg-convert.
+# Renders the launcher icons from the Mac app's icon. Needs rsvg-convert and ImageMagick 7.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source=../mac/Resources/Icon.svg

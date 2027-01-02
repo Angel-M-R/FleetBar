@@ -36,10 +36,14 @@ class Cpu {
 }
 
 class Memory {
-  Memory.fromJson(Json json)
-    : totalGiB = (json['totalGiB'] as num).toDouble(),
-      availableGiB = (json['availableGiB'] as num).toDouble(),
-      used = _number(json['usedPercent'], max: 100);
+  Memory._(this.totalGiB, this.availableGiB, this.used);
+
+  static Memory? tryParse(Object? json) {
+    if (json is! Json) return null;
+    final total = _number(json['totalGiB']);
+    final available = total == null ? null : _number(json['availableGiB'], max: total);
+    return available == null ? null : Memory._(total!, available, _number(json['usedPercent'], max: 100));
+  }
 
   final double totalGiB;
   final double availableGiB;
@@ -90,17 +94,19 @@ class Sample {
   });
 
   factory Sample.fromJson(Json json, DateTime time) {
-    final cpu = json['cpu'] as Json?;
-    final memory = json['memory'] as Json?;
-    final disk = json['disk'] as Json?;
+    final cpu = json['cpu'];
+    final disk = switch (json['disk']) {
+      final Json disk => disk,
+      _ => null,
+    };
     final network = json['network'];
     final free = _number(disk?['availableGiB']);
     final total = _number(disk?['totalGiB']);
     return Sample._(
       time: time,
       os: json['os'] as String,
-      cpu: cpu == null ? null : Cpu.fromJson(cpu),
-      memory: memory == null ? null : Memory.fromJson(memory),
+      cpu: cpu is Json ? Cpu.fromJson(cpu) : null,
+      memory: Memory.tryParse(json['memory']),
       freeGiB: free,
       disk: free == null || total == null
           ? null

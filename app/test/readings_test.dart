@@ -35,6 +35,14 @@ void main() {
     expect(sample.network!.download, isNull);
     expect(sample.network!.lossPercent, isNull);
     expect(sample.network!.latencyMs, 3);
+
+    for (final bad in ['text', 3, []]) {
+      final sample = Sample.fromJson({...sampleJson(), 'cpu': bad, 'memory': bad, 'disk': bad}, now);
+      expect((sample.cpu, sample.memory, sample.freeGiB, sample.disk), (null, null, null, null));
+    }
+    for (final bad in [(-1, 0), (32, 33), (double.nan, 1), (32, null)]) {
+      expect(Memory.tryParse({'totalGiB': bad.$1, 'availableGiB': bad.$2}), isNull, reason: '$bad');
+    }
   });
 
   test('disk usage counts reserved blocks apart and rejects impossible sizes', () {
@@ -119,10 +127,19 @@ void main() {
     final copy = Host.fromJson(host.toJson());
     expect(copy.toJson(), host.toJson());
     expect(host.id, hasLength(32));
-    for (final ok in ['nas', '192.168.1.2', 'fd7a::1', '::1', 'fe80::1%en0', 'a_b.example.com']) {
+    for (final ok in [
+      'nas',
+      '192.168.1.2',
+      'fd7a::1',
+      '::1',
+      '::2',
+      '::ffff:192.0.2.1',
+      'fe80::1%en0',
+      'a_b.example.com',
+    ]) {
       expect(Host.validAddress(ok), isTrue, reason: ok);
     }
-    for (final bad in ['', '-oProxy', 'a b', 'user@host', 'http://x', 'a\nb']) {
+    for (final bad in ['', '::', '::-x', '-oProxy', 'a b', 'user@host', 'http://x', 'a\nb']) {
       expect(Host.validAddress(bad), isFalse, reason: bad);
     }
     expect(Host.validUser('deploy'), isTrue);

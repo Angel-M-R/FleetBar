@@ -179,23 +179,39 @@ class _Overview extends StatefulWidget {
   State<_Overview> createState() => _OverviewState();
 }
 
-class _OverviewState extends State<_Overview> with AutomaticKeepAliveClientMixin {
+class _OverviewState extends State<_Overview> {
+  // Keep the sections open after a visit to the process list. The page itself
+  // goes away, so it does not read the disks meanwhile.
+  static const _open = 'open sections';
   bool _processors = false;
   bool _disks = false;
 
-  // Keep the sections open after a visit to the process list.
   @override
-  bool get wantKeepAlive => true;
+  void initState() {
+    super.initState();
+    if (PageStorage.of(context).readState(context, identifier: _open) case (final bool processors, final bool disks)) {
+      _processors = processors;
+      _disks = disks;
+    }
+  }
+
+  void _toggle({bool processors = false, bool disks = false}) {
+    setState(() {
+      _processors ^= processors;
+      _disks ^= disks;
+    });
+    PageStorage.of(context).writeState(context, (_processors, _disks), identifier: _open);
+  }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final palette = Palette.of(context);
     final sample = widget.sample;
     final samples = widget.machine.history.samples;
     final cpu = sample.cpu;
     final memory = sample.memory;
     return ListView(
+      key: const PageStorageKey('overview'),
       padding: listPadding(context),
       children: [
         Panel(
@@ -208,7 +224,7 @@ class _OverviewState extends State<_Overview> with AutomaticKeepAliveClientMixin
                         '${cpu.load == null ? '' : ' · carga 1 min ${number(cpu.load!, digits: 2)}'}',
               value: LevelReading(text: percent(cpu?.used), level: ReadingLevel.utilization(cpu?.used)),
               expanded: cpu?.logical == null ? null : _processors,
-              onTap: () => setState(() => _processors = !_processors),
+              onTap: () => _toggle(processors: true),
               children: [
                 SizedBox(
                   height: 56,
@@ -258,7 +274,7 @@ class _OverviewState extends State<_Overview> with AutomaticKeepAliveClientMixin
               machine: widget.machine,
               sample: sample,
               expanded: _disks,
-              onTap: () => setState(() => _disks = !_disks),
+              onTap: () => _toggle(disks: true),
             ),
             if (sample.network case final network?) _Traffic(network: network, samples: samples),
           ],

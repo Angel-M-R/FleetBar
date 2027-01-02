@@ -23,7 +23,7 @@ The phone connects directly to each host over SSH and runs the same [agent](../s
 
 ## Security
 
-- The app creates its own Ed25519 key and keeps it in the iOS Keychain or encrypted with the Android Keystore. It is excluded from backups and never shown.
+- The app creates its own Ed25519 key and keeps it in the iOS Keychain or encrypted with the Android Keystore. It is excluded from backups and never shown. On Android the list of machines is not copied to a new phone either, because that phone needs its own key on each host.
 - The generated `authorized_keys` line uses `restrict` and a forced `command`. That key can only start the agent. It cannot open a shell, forward ports or run anything else. Through the agent, it can [end processes](../service/README.md#end-a-process) of that user, which the app only does after a confirmation.
 - A host whose fingerprint changes is blocked until you review it. Passwords are never used.
 - Connections close when the app goes to the background.

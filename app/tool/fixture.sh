@@ -24,4 +24,10 @@ DOCKER
 docker build -q -t "$name" "$stage" >/dev/null
 docker rm -f "$name" >/dev/null 2>&1 || true
 docker run -d --name "$name" -p 127.0.0.1:2222:22 "$name" >/dev/null
+for _ in {1..50}; do
+    # The server speaks first, so a banner means that it accepts sessions.
+    if (exec 3<>/dev/tcp/127.0.0.1/2222 && read -rt 1 banner <&3 && [[ $banner == SSH-* ]]) 2>/dev/null; then ready=1; break; fi
+    sleep 0.1
+done
+[[ ${ready:-} ]] || { echo "The fixture did not start. See: docker logs $name" >&2; exit 1; }
 echo "monitor@127.0.0.1:2222 has the agent. empty@127.0.0.1:2222 does not."

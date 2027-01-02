@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- The SSH key belongs to this device and must not reach a backup. -->
+    <!-- The SSH key belongs to this device and must not reach a backup or another phone. The machines
+         stay with it, since a new phone needs its own authorization on each of them. -->
     <application
         android:label="FleetBar"
         android:allowBackup="false"

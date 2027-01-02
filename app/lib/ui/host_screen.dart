@@ -18,7 +18,7 @@ Future<Machine?> verifyAndSave(BuildContext context, Fleet fleet, Host host, {bo
   try {
     fingerprint = await fingerprintReader(host);
   } on AgentError catch (error) {
-    messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    if (context.mounted) messenger.showSnackBar(SnackBar(content: Text(error.message)));
     return null;
   }
   if (!context.mounted) return null;
