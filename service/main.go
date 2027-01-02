@@ -15,7 +15,7 @@ import (
 	"sync"
 )
 
-const version = "0.1.0-beta.4"
+const version = "0.1.0-beta.5"
 const protocolVersion = 1
 
 type request struct {

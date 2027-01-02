@@ -50,7 +50,7 @@ The overview and CPU detail are in `fleet-light.png` and `fleet-dark.png`. Revie
 
 ```sh
 ./scripts/package.sh
-(cd dist/v0.1.0-beta.4 && shasum -a 256 -c SHA256SUMS)
+(cd dist/v0.1.0-beta.5 && shasum -a 256 -c SHA256SUMS)
 ```
 
 The script reads the release version from the agent, checks it against `CFBundleShortVersionString` and produces a universal app ZIP, three agent archives and a SHA-256 manifest. It verifies the local signature again after extracting the ZIP. It does not publish to GitHub. Keep [third-party notices](../service/THIRD_PARTY_NOTICES.txt) in sync with the dependencies linked into the binaries.
