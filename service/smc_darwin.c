@@ -63,13 +63,14 @@ static void discover(void) {
 }
 
 double hottest_cpu(void) {
-    static int ready;
-    if (!ready) {
-        ready = 1;
+    // A few attempts, since the first one can fail right after the Mac wakes.
+    static int attempts;
+    if (count == 0 && attempts < 5) {
+        attempts++;
         // MACH_PORT_NULL is the default main port on every macOS version.
         io_service_t smc = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("AppleSMC"));
         if (smc == 0) return 0;
-        if (IOServiceOpen(smc, mach_task_self(), 0, &connection) == kIOReturnSuccess) discover();
+        if (connection != 0 || IOServiceOpen(smc, mach_task_self(), 0, &connection) == kIOReturnSuccess) discover();
         IOObjectRelease(smc);
     }
     double hottest = 0;
@@ -84,6 +85,7 @@ double hottest_cpu(void) {
             memcpy(&celsius, reply.bytes, sizeof celsius);
             value = celsius;
             // A powered-down core reports exactly 40, and unused sensors are near zero.
+            // A real 40.000 is rare, and then the other sensors are a fraction away.
             if (value == 40 || value < 15) continue;
         }
         if (value > hottest && value <= 130) hottest = value;
