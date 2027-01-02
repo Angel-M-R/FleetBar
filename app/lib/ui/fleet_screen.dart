@@ -88,15 +88,16 @@ class FleetScreen extends StatelessWidget {
                         ),
                       );
                     },
-                    footer: machines.length < 2
-                        ? null
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                            child: Text(
-                              'Mantén pulsado un equipo para cambiar el orden.',
-                              style: TextStyle(fontSize: 12, color: Palette.of(context).secondary),
-                            ),
-                          ),
+                    footer: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                      child: Text(
+                        [
+                          if (fleet.updatedAt case final date?) 'Actualizado ${elapsed(date, readClock())}',
+                          if (machines.length > 1) 'Mantén pulsado un equipo para cambiar el orden.',
+                        ].join('\n'),
+                        style: reading(12, weight: FontWeight.w400, color: Palette.of(context).secondary),
+                      ),
+                    ),
                   ),
                 ),
         ),
@@ -148,7 +149,8 @@ class _MachineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final sample = machine.sample;
+    final sample = machine.lastSample;
+    final error = machine.error;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -185,10 +187,20 @@ class _MachineRow extends StatelessWidget {
               padding: const EdgeInsets.only(left: 22, top: 8, right: 4),
               child: sample == null
                   ? Text(
-                      machine.error?.message ?? machine.condition.label,
+                      error?.message ?? machine.condition.label,
                       style: TextStyle(fontSize: 13, color: palette.secondary),
                     )
-                  : _Summary(sample: sample),
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(error.message, style: TextStyle(fontSize: 13, color: palette.secondary)),
+                          ),
+                        _Summary(sample: sample),
+                      ],
+                    ),
             ),
           ],
         ),

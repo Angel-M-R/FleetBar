@@ -1,11 +1,12 @@
 import Foundation
 
-/// A failed fetch keeps the inventory, but old readings must never look live.
+/// Old readings stay available, but they must never look live.
 public struct LiveFleet: Sendable {
     public private(set) var machines: [Machine] = []
     public private(set) var history = FleetHistory()
     public private(set) var receivedAt: Date?
     public private(set) var error: AgentError?
+    private var latest: [UUID: Sample] = [:]
     private let capacities: [UUID: DiskCapacity]
 
     public init(capacities: [UUID: DiskCapacity] = [:]) {
@@ -14,7 +15,16 @@ public struct LiveFleet: Sendable {
 
     public mutating func receive(_ snapshot: FleetSnapshot, at date: Date) {
         history.record(snapshot, capacities: capacities)
-        machines = snapshot.machines
+        let previous = Dictionary(uniqueKeysWithValues: machines.map { ($0.id, $0) })
+        machines = snapshot.machines.map { machine in
+            guard machine.status != .online, let known = previous[machine.id] else { return machine }
+            return machine.keepingReadings(of: known)
+        }
+        let ids = Set(machines.map(\.id))
+        latest = latest.filter { ids.contains($0.key) }
+        for machine in snapshot.machines {
+            if let sample = Sample(machine, capacity: capacities[machine.id]) { latest[machine.id] = sample }
+        }
         receivedAt = date
         error = nil
     }
@@ -32,6 +42,9 @@ public struct LiveFleet: Sendable {
         condition(of: machine, at: date) == .live ? Sample(machine, capacity: capacities[machine.id]) : nil
     }
 
+    /// The last known readings, whatever their age. Show them next to the condition.
+    public func lastSample(for machine: Machine) -> Sample? { latest[machine.id] }
+
     public func onlineCount(at date: Date) -> Int {
         machines.filter { condition(of: $0, at: date) == .live }.count
     }
@@ -39,6 +52,16 @@ public struct LiveFleet: Sendable {
 
 public enum ReadingText {
     public static let missing = "—"
+
+    public static func elapsed(since date: Date, at now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(date)))
+        switch seconds {
+        case ..<60: return "hace \(seconds) s"
+        case ..<3600: return "hace \(seconds / 60) min"
+        case ..<86400: return "hace \(seconds / 3600) h"
+        default: return "hace \(seconds / 86400) d"
+        }
+    }
 
     public static func percent(_ value: Double?) -> String {
         guard let value else { return missing }

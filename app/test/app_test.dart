@@ -19,13 +19,16 @@ void main() {
   // What the next connection finds.
   AgentError? failure;
   var processes = processesJson();
+  var silent = false;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     agents.clear();
     failure = null;
+    silent = false;
     processes = processesJson();
     fingerprintReader = (_) async => 'SHA256:abc';
+    readClock = DateTime.now;
   });
   tearDownAll(() => fingerprintReader = readFingerprint);
 
@@ -38,7 +41,7 @@ void main() {
       key: key,
       open: (host, _) async {
         if (failure != null) throw failure!;
-        final agent = FakeAgent(respond: (op) => op == 'processes' ? processes : demo(op));
+        final agent = FakeAgent(respond: (op) => silent ? null : (op == 'processes' ? processes : demo(op)));
         agents.add(agent);
         return agent;
       },
@@ -207,6 +210,64 @@ void main() {
     await settle(tester);
     expect(agents, hasLength(2));
     expect(fleet.online, 1);
+  });
+
+  testWidgets('old readings stay next to a clock until new ones arrive', (tester) async {
+    await launch(tester, hosts: [host('NAS')]);
+    expect(find.textContaining('Actualizado hace'), findsOneWidget);
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    readClock = () => DateTime.now().add(const Duration(seconds: 130));
+    // Nothing answers yet.
+    silent = true;
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(tester);
+    expect(find.byIcon(Icons.watch_later), findsOneWidget);
+    expect(find.text('54%'), findsOneWidget);
+    expect(find.textContaining('Actualizado hace 2 min'), findsOneWidget);
+    await tester.tap(find.text('NAS'));
+    await settle(tester);
+    expect(find.text('Memoria'), findsOneWidget);
+    expect(find.text('Última lectura hace 2 min'), findsOneWidget);
+
+    silent = false;
+    // Let the unanswered request expire.
+    await tester.pump(const Duration(seconds: 30));
+    await fleet.refresh();
+    await settle(tester);
+    expect(fleet.online, 1);
+    expect(find.byIcon(Icons.watch_later), findsNothing);
+  });
+
+  testWidgets('a failed host keeps its readings, but not its processes', (tester) async {
+    await launch(tester, hosts: [host('NAS')]);
+    failure = AgentError.unauthorized;
+    final machine = fleet.machines.single;
+    agents.single.close();
+    await fleet.refresh();
+    await fleet.refresh();
+    await settle(tester);
+    expect((machine.condition, fleet.online), (Condition.offline, 0));
+    expect(find.text('54%'), findsOneWidget);
+    expect(find.textContaining('no acepta la clave'), findsOneWidget);
+    await tester.tap(find.text('NAS'));
+    await settle(tester);
+    expect(find.text('Memoria'), findsOneWidget);
+    expect(find.text('Autorizar este móvil'), findsOneWidget);
+    await tester.tap(find.text('Procesos'));
+    await settle(tester);
+    expect(find.text('postgres'), findsNothing);
+    expect(find.text('Desconectado'), findsOneWidget);
+    await tester.tap(find.text('Resumen'));
+    await settle(tester);
+    failure = null;
+    await tester.tap(find.text('Reintentar'));
+    await settle(tester);
+    expect(fleet.online, 1);
+    expect(find.text('Reintentar'), findsNothing);
   });
 
   testWidgets('removes a host after asking', (tester) async {

@@ -28,7 +28,7 @@ struct SettingsView: View {
                     MachineRow(
                         machine: machine, name: model.name(for: machine),
                         condition: model.fleet.condition(of: machine, at: now),
-                        sample: model.fleet.sample(for: machine, at: now),
+                        sample: model.fleet.lastSample(for: machine),
                         history: model.fleet.history[machine.id],
                         favorite: model.favoriteID == machine.id, fields: model.fields
                     )

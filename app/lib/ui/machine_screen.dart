@@ -42,7 +42,8 @@ class MachineScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: fleet,
     builder: (context, _) {
-      final sample = machine.sample;
+      final sample = machine.lastSample;
+      final live = machine.condition == Condition.live;
       return DefaultTabController(
         length: 2,
         child: Scaffold(
@@ -66,7 +67,9 @@ class MachineScreen extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  [if (sample != null) sample.system, machine.host.address].join(' · '),
+                  sample == null || live
+                      ? [if (sample != null) sample.system, machine.host.address].join(' · ')
+                      : 'Última lectura ${elapsed(sample.time, readClock())}',
                   style: TextStyle(fontSize: 12, color: Palette.of(context).secondary),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -101,13 +104,75 @@ class MachineScreen extends StatelessWidget {
                 : TabBarView(
                     children: [
                       _Overview(fleet: fleet, machine: machine, sample: sample),
-                      _Processes(fleet: fleet, machine: machine, supported: sample.hasProcesses),
+                      // An old list could end the wrong process.
+                      if (live)
+                        _Processes(fleet: fleet, machine: machine, supported: sample.hasProcesses)
+                      else
+                        _Offline(fleet: fleet, machine: machine),
                     ],
                   ),
           ),
         ),
       );
     },
+  );
+}
+
+/// What the person can do about the current error.
+(String, VoidCallback)? _remedy(BuildContext context, Fleet fleet, Machine machine) {
+  final error = machine.error;
+  return switch (error) {
+    null => null,
+    AgentError.unauthorized => (
+      'Autorizar este móvil',
+      () => open(context, KeyScreen(phoneKey: fleet.key, host: machine.host)),
+    ),
+    AgentError.identityChanged || AgentError.unverified => (
+      'Revisar identidad',
+      () => verifyAndSave(context, fleet, machine.host, changed: error == AgentError.identityChanged),
+    ),
+    AgentError.setup => (
+      'Enviar la guía a tu ordenador',
+      () => SharePlus.instance.share(ShareParams(text: _guide, sharePositionOrigin: shareOrigin(context))),
+    ),
+    _ => null,
+  };
+}
+
+/// Explains a failed connection above the last readings.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.fleet, required this.machine, required this.error});
+  final Fleet fleet;
+  final Machine machine;
+  final AgentError error;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Panel(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(machine.condition.label, style: reading(15)),
+              const SizedBox(height: 4),
+              Text(error.message, style: TextStyle(color: Palette.of(context).secondary, height: 1.4)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (_remedy(context, fleet, machine) case (final label, final onPressed))
+                    FilledButton(onPressed: onPressed, child: Text(label)),
+                  TextButton(onPressed: fleet.refresh, child: const Text('Reintentar')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -120,22 +185,7 @@ class _Offline extends StatelessWidget {
   Widget build(BuildContext context) {
     final error = machine.error;
     final seen = machine.lastSeen;
-    final (String, VoidCallback)? action = switch (error) {
-      null => null,
-      AgentError.unauthorized => (
-        'Autorizar este móvil',
-        () => open(context, KeyScreen(phoneKey: fleet.key, host: machine.host)),
-      ),
-      AgentError.identityChanged || AgentError.unverified => (
-        'Revisar identidad',
-        () => verifyAndSave(context, fleet, machine.host, changed: error == AgentError.identityChanged),
-      ),
-      AgentError.setup => (
-        'Enviar la guía a tu ordenador',
-        () => SharePlus.instance.share(ShareParams(text: _guide, sharePositionOrigin: shareOrigin(context))),
-      ),
-      _ => null,
-    };
+    final action = _remedy(context, fleet, machine);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
@@ -157,7 +207,10 @@ class _Offline extends StatelessWidget {
             ],
             if (seen != null) ...[
               const SizedBox(height: 6),
-              Text('Última lectura a las ${clock(seen)}', style: TextStyle(color: Palette.of(context).secondary)),
+              Text(
+                'Última lectura ${elapsed(seen, readClock())}',
+                style: TextStyle(color: Palette.of(context).secondary),
+              ),
             ],
             const SizedBox(height: 20),
             if (action case (final label, final onPressed)) FilledButton(onPressed: onPressed, child: Text(label)),
@@ -214,6 +267,7 @@ class _OverviewState extends State<_Overview> {
       key: const PageStorageKey('overview'),
       padding: listPadding(context),
       children: [
+        if (widget.machine.error case final error?) _Notice(fleet: widget.fleet, machine: widget.machine, error: error),
         Panel(
           children: [
             _Section(
@@ -368,27 +422,30 @@ class _DiskPanel extends StatelessWidget {
   final bool expanded;
   final VoidCallback onTap;
 
+  // The volumes are read on demand, so they need a connection.
+  bool get _available => sample.hasDisks && machine.condition == Condition.live;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Semantics(
-        button: sample.hasDisks,
-        expanded: sample.hasDisks ? expanded : null,
+        button: _available,
+        expanded: _available ? expanded : null,
         child: InkWell(
-          onTap: sample.hasDisks ? onTap : null,
+          onTap: _available ? onTap : null,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: DiskDetail(
               title: 'Disco',
               free: sample.freeGiB,
               usage: sample.disk,
-              trailing: sample.hasDisks ? _Chevron(expanded) : null,
+              trailing: _available ? _Chevron(expanded) : null,
             ),
           ),
         ),
       ),
-      if (expanded && sample.hasDisks)
+      if (expanded && _available)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Polling<DiskInventory>(

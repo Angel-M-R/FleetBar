@@ -10,10 +10,13 @@ import 'readings.dart';
 import 'session.dart';
 import 'ssh.dart';
 
+/// Replaced in tests, where readings have to age.
+DateTime Function() readClock = DateTime.now;
+
 enum Condition {
   live('En línea'),
   connecting('Conectando…'),
-  stale('Sin respuesta'),
+  stale('Sin datos recientes'),
   offline('Desconectado');
 
   const Condition(this.label);
@@ -38,11 +41,11 @@ class Machine {
     if (error != null) return Condition.offline;
     final seen = lastSeen;
     if (seen == null) return Condition.connecting;
-    return DateTime.now().difference(seen) > const Duration(seconds: 15) ? Condition.stale : Condition.live;
+    return readClock().difference(seen) > const Duration(seconds: 15) ? Condition.stale : Condition.live;
   }
 
-  /// Old readings must never look live.
-  Sample? get sample => condition == Condition.live ? _last : null;
+  /// The last known readings, whatever their age. Show them next to the condition.
+  Sample? get lastSample => _last;
 }
 
 typedef AgentOpener = Future<AgentChannel> Function(Host host, PhoneKey key);
@@ -81,6 +84,12 @@ class Fleet extends ChangeNotifier {
   late final List<Machine> machines;
   Timer? _timer;
 
+  /// When the most recent reading of any host arrived.
+  DateTime? get updatedAt => machines
+      .map((machine) => machine.lastSeen)
+      .nonNulls
+      .fold(null, (latest, seen) => latest == null || seen.isAfter(latest) ? seen : latest);
+
   int get online => machines.where((machine) => machine.condition == Condition.live).length;
 
   Machine _machine(Host host) {
@@ -92,8 +101,13 @@ class Fleet extends ChangeNotifier {
 
   void start() {
     if (_timer != null) return;
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _tick();
+      // Readings age even when nothing arrives.
+      notifyListeners();
+    });
     refresh();
+    notifyListeners();
   }
 
   void stop() {
@@ -113,7 +127,7 @@ class Fleet extends ChangeNotifier {
   }
 
   List<Future<void>> _tick() {
-    final now = DateTime.now();
+    final now = readClock();
     return [
       for (final machine in machines)
         if (!machine._polling && !machine._next.isAfter(now)) _poll(machine),
@@ -123,7 +137,7 @@ class Fleet extends ChangeNotifier {
   // Hosts are independent, so a slow one never delays the others.
   Future<void> _poll(Machine machine) async {
     machine._polling = true;
-    machine._next = DateTime.now().add(_interval);
+    machine._next = readClock().add(_interval);
     final target = machine.host;
     AgentError? failure;
     try {
@@ -144,7 +158,7 @@ class Fleet extends ChangeNotifier {
     }
     machine.error = failure;
     if (failure != null) {
-      machine._next = DateTime.now().add(Duration(seconds: failure.retrySeconds));
+      machine._next = readClock().add(Duration(seconds: failure.retrySeconds));
     }
     notifyListeners();
   }
@@ -173,7 +187,7 @@ class Fleet extends ChangeNotifier {
 
   static T _decode<T>(Json json, T Function(Json, DateTime) parse) {
     try {
-      return parse(json, DateTime.now());
+      return parse(json, readClock());
     } on FormatException {
       throw AgentError.invalidResponse;
     } on TypeError {

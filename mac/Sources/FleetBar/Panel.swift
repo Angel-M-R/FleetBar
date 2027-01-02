@@ -102,7 +102,7 @@ struct Panel: View {
                     RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.primary.opacity(0.055))
                 }
                 .padding(.horizontal, 10)
-                footer
+                footer(at: context.date)
             }
             .frame(width: size.width, height: size.height)
         }
@@ -238,7 +238,7 @@ struct Panel: View {
         .frame(maxWidth: 275)
     }
 
-    @ViewBuilder private var footer: some View {
+    @ViewBuilder private func footer(at now: Date) -> some View {
         HStack(spacing: 5) {
             if model.showingHosts {
                 Text("Las claves y contraseñas las gestiona SSH.")
@@ -276,10 +276,9 @@ struct Panel: View {
                         Text("Primera muestra")
                     }
                 } else if let date = model.fleet.receivedAt {
-                    Text(
-                        "Actualizado a las \(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().second()))"
-                    )
-                    .monospacedDigit()
+                    Text("Actualizado \(ReadingText.elapsed(since: date, at: now))")
+                        .monospacedDigit()
+                        .help(date.formatted(date: .abbreviated, time: .standard))
                 }
             }
         }

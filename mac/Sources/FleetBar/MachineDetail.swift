@@ -11,7 +11,7 @@ struct MachineDetail: View {
     @State private var name = ""
     @FocusState private var nameFocused: Bool
 
-    private var sample: Sample? { model.fleet.sample(for: machine, at: now) }
+    private var sample: Sample? { model.fleet.lastSample(for: machine) }
     private var condition: Condition { model.fleet.condition(of: machine, at: now) }
     private var history: [Sample] { model.fleet.history[machine.id] }
     private var pinned: Bool { model.favoriteID == machine.id }
@@ -20,7 +20,7 @@ struct MachineDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             identity
             Divider()
-            if sample == nil {
+            if sample == nil || (model.tab == .processes && condition != .live) {
                 VStack(spacing: 10) {
                     Image(systemName: condition == .offline ? "network.slash" : "clock")
                         .font(.title).foregroundStyle(.secondary)
@@ -60,7 +60,7 @@ struct MachineDetail: View {
                 Divider()
                 DiskSection(
                     monitor: model.disks, expanded: $model.showingDisks,
-                    supported: machine.disksSupported == true,
+                    supported: machine.disksSupported == true && condition == .live,
                     free: sample?.freeSpace, usage: sample?.diskUsage, retry: model.refresh, reveal: revealDisks
                 )
                 .font(.system(size: 13, weight: .medium))
@@ -69,8 +69,11 @@ struct MachineDetail: View {
                 .id(DiskSection.anchor)
                 if let network = sample?.network {
                     Divider()
-                    NetworkDetail(model: model, machine: machine, network: network, history: history, now: now)
-                        .fixedSize(horizontal: false, vertical: true)
+                    NetworkDetail(
+                        model: model, machine: machine, network: network, history: history, now: now,
+                        live: condition == .live
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -111,6 +114,9 @@ struct MachineDetail: View {
     private var subtitle: String {
         var components = [machine.operatingSystem]
         if model.name(for: machine) != machine.name { components.insert(machine.name, at: 0) }
+        if condition != .live, let seen = machine.lastHeartbeatAt {
+            components.append("Última señal \(ReadingText.elapsed(since: seen, at: now))")
+        }
         return components.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

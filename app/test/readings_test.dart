@@ -112,6 +112,18 @@ void main() {
     expect(() => ProcessLists.fromJson(json, now), throwsFormatException);
   });
 
+  test('elapsed time uses the largest unit', () {
+    for (final (seconds, text) in [
+      (-1, 'hace 0 s'),
+      (59, 'hace 59 s'),
+      (60, 'hace 1 min'),
+      (3600, 'hace 1 h'),
+      (172800, 'hace 2 d'),
+    ]) {
+      expect(elapsed(now, now.add(Duration(seconds: seconds))), text);
+    }
+  });
+
   test('history keeps five minutes of distinct samples', () {
     final history = History();
     for (var second = 0; second <= 400; second += 5) {

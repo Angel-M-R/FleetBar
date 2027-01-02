@@ -126,7 +126,7 @@ private func snapshot(
     for machine in [waiting, stale, offline] { #expect(Sample(machine) == nil) }
 }
 
-@Test func outageKeepsNamesAndHidesReadingsUntilRecovery() throws {
+@Test func outageKeepsTheLastReadingsWithoutCountingThemAsLive() throws {
     var fleet = LiveFleet()
     let data = try snapshot()
     let host = try #require(data.machines.first)
@@ -135,9 +135,43 @@ private func snapshot(
     #expect(fleet.machines.count == 1)
     #expect(fleet.error == .network)
     #expect(fleet.sample(for: host, at: epoch) == nil)
+    #expect(fleet.condition(of: host, at: epoch) == .stale)
+    #expect(fleet.lastSample(for: host)?.cpu == 3.2)
     fleet.receive(try snapshot(at: 5), at: epoch.addingTimeInterval(5))
     #expect(fleet.error == nil)
     #expect(fleet.onlineCount(at: epoch.addingTimeInterval(5)) == 1)
+}
+
+@Test func offlineHostsKeepTheirLastReadingsUntilRemoved() throws {
+    var fleet = LiveFleet()
+    fleet.receive(try snapshot(), at: epoch)
+    let host = try #require(fleet.machines.first)
+    #expect(fleet.condition(of: host, at: epoch.addingTimeInterval(60)) == .stale)
+    #expect(fleet.lastSample(for: host)?.ram == 25)
+    // An unreachable host has an identity but no metrics.
+    let json = """
+        {"readAt":"\(epoch.addingTimeInterval(65).ISO8601Format())","machines":[
+          {"id":"\(firstID)","name":"Equipo","status":"offline"}]}
+        """
+    fleet.receive(try FleetSnapshot.decode(Data(json.utf8)), at: epoch.addingTimeInterval(65))
+    let offline = try #require(fleet.machines.first)
+    #expect(fleet.condition(of: offline, at: epoch.addingTimeInterval(65)) == .offline)
+    #expect(fleet.onlineCount(at: epoch.addingTimeInterval(65)) == 0)
+    #expect(offline.cpu?.cores == 16)
+    #expect(offline.lastHeartbeatAt == epoch)
+    #expect(fleet.lastSample(for: offline)?.cpu == 3.2)
+    #expect(fleet.history[firstID].count == 1)
+    fleet.receive(try snapshot(at: 70, cpu: 8), at: epoch.addingTimeInterval(70))
+    #expect(fleet.lastSample(for: offline)?.cpu == 8)
+    fleet.receive(try snapshot(at: 75, ids: []), at: epoch.addingTimeInterval(75))
+    #expect(fleet.lastSample(for: offline) == nil)
+}
+
+@Test(arguments: [
+    (-1.0, "hace 0 s"), (59.9, "hace 59 s"), (60, "hace 1 min"), (3600, "hace 1 h"), (172_800, "hace 2 d"),
+])
+func elapsedTimeUsesTheLargestUnit(_ seconds: Double, _ text: String) {
+    #expect(ReadingText.elapsed(since: epoch, at: epoch.addingTimeInterval(seconds)) == text)
 }
 
 @Test func historyFollowsHeartbeatsAndExpiresAfterFiveMinutes() throws {

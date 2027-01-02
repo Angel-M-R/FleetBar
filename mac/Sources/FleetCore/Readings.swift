@@ -99,6 +99,16 @@ public struct Machine: Decodable, Identifiable, Sendable {
         }
     }
 
+    /// An unreachable host sends no metrics. Keep the ones it sent before.
+    func keepingReadings(of known: Machine) -> Machine {
+        Machine(
+            id: id, name: name, os: os ?? known.os, status: status,
+            lastHeartbeatAt: lastHeartbeatAt ?? known.lastHeartbeatAt, ageSeconds: ageSeconds,
+            cpu: cpu ?? known.cpu, memory: memory ?? known.memory, disk: disk ?? known.disk,
+            network: network ?? known.network, processesSupported: processesSupported,
+            disksSupported: disksSupported)
+    }
+
     // Account for the initial age reported by the client. Time spent asleep on the Mac
     // must count too, even if the status item still has a cached response.
     public func condition(secondsSinceRead elapsed: TimeInterval) -> Condition {
@@ -115,7 +125,7 @@ public struct Machine: Decodable, Identifiable, Sendable {
 public enum Condition: String, Sendable {
     case live = "En línea"
     case waiting = "Sin muestra"
-    case stale = "Sin respuesta"
+    case stale = "Sin datos recientes"
     case offline = "Desconectado"
 }
 
