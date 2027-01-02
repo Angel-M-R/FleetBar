@@ -22,6 +22,8 @@ final class ProcessMonitor: ObservableObject {
     private let read: Reader
     private let end: Ender
     private var machineID: UUID?
+    /// Tells apart two visits to the same machine.
+    private var visit = 0
     private var request: Task<Void, Never>?
     private var nextRead: ContinuousClock.Instant?
 
@@ -36,6 +38,7 @@ final class ProcessMonitor: ObservableObject {
             request = nil
             nextRead = nil
             machineID = target
+            visit += 1
             state = .idle
             paused = false
             confirming = nil
@@ -78,6 +81,7 @@ final class ProcessMonitor: ObservableObject {
     func confirm() async {
         guard let id = machineID, let process = confirming, !ending else { return }
         ending = true
+        let current = visit
         let outcome: String
         do {
             try await end(id, process)
@@ -89,15 +93,18 @@ final class ProcessMonitor: ObservableObject {
         } catch {
             outcome = "No se pudo confirmar el cierre. Comprueba la lista."
         }
-        guard machineID == id else { return }
-        ending = false
+        guard visit == current else { return }
         confirming = nil
         notice = outcome
-        // Give it a moment to quit, then show what is left.
+        // Give it a moment to quit, then show what is left. Until then the
+        // list is stale and must not accept another request.
         try? await Task.sleep(for: .milliseconds(600))
-        guard machineID == id else { return }
+        guard visit == current else { return }
         paused = false
         follow(id, force: true)
+        await request?.value
+        guard visit == current else { return }
+        ending = false
     }
 
     func togglePause() {

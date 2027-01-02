@@ -42,7 +42,7 @@ struct ProcessesView: View {
                             .font(.callout).lineLimit(2).truncationMode(.middle)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    ProcessTable(snapshot: snapshot, order: $order) { monitor.ask(toEnd: $0) }
+                    ProcessTable(snapshot: snapshot, order: $order, locked: monitor.ending) { monitor.ask(toEnd: $0) }
                     Text("100 % de CPU equivale a un procesador lógico. La RAM indica la memoria residente.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -114,6 +114,7 @@ enum ProcessOrder { case cpu, memory }
 struct ProcessTable: View {
     let snapshot: ProcessSnapshot
     @Binding var order: ProcessOrder
+    var locked = false
     var end: (ProcessReading) -> Void = { _ in }
 
     private var rows: [ProcessReading] { order == .cpu ? snapshot.byCpu : snapshot.byMemory }
@@ -175,6 +176,7 @@ struct ProcessTable: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(locked)
             .accessibilityLabel(title)
             .help("\(title)…")
         } else {

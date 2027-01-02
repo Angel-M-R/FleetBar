@@ -13,6 +13,7 @@ import (
 func processes(ctx context.Context) (rankings, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	starts := startTimes()
 	// -c asks macOS for the executable name only.
 	command := exec.CommandContext(ctx, "/bin/ps", "-Aco", "pid=,pcpu=,rss=,comm=")
 	command.Env = []string{"LC_ALL=C"}
@@ -20,7 +21,11 @@ func processes(ctx context.Context) (rankings, error) {
 	if err != nil {
 		return rankings{}, err
 	}
-	return leaders(parsePS(string(output))), nil
+	rows := parsePS(string(output))
+	for i := range rows {
+		rows[i].start = starts[rows[i].PID]
+	}
+	return leaders(rows), nil
 }
 
 func parsePS(text string) []proc {

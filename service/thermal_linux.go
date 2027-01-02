@@ -38,7 +38,7 @@ func readTemperature(root string) *float64 {
 
 func monitorTemperature(dir string) float64 {
 	var hottest float64
-	switch driver := sensorText(dir, "name"); driver {
+	switch sensorText(dir, "name") {
 	case "coretemp":
 		// A core can be hotter than the package.
 		inputs, _ := filepath.Glob(filepath.Join(dir, "temp*_input"))
@@ -54,7 +54,7 @@ func monitorTemperature(dir string) float64 {
 				hottest = max(hottest, degrees(dir, strings.Replace(name, "_label", "_input", 1)))
 			}
 		}
-		if hottest == 0 && driver == "k10temp" {
+		if hottest == 0 {
 			hottest = degrees(dir, "temp1_input")
 		}
 	}

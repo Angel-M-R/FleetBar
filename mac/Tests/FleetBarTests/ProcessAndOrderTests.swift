@@ -167,3 +167,42 @@ private actor Requests {
     #expect(monitor.confirming == nil && monitor.notice == nil)
     monitor.follow(nil)
 }
+
+@Test @MainActor func aLateAnswerNeverTouchesANewVisit() async throws {
+    let (gate, open) = AsyncStream<Void>.makeStream()
+    let monitor = ProcessMonitor(
+        read: { _ in try processes() },
+        end: { _, _ in for await _ in gate { break } })
+    monitor.follow(ids[0])
+    try await wait { first(monitor) != nil }
+    monitor.ask(toEnd: first(monitor))
+    let answer = Task { await monitor.confirm() }
+    try await wait { monitor.ending }
+    monitor.follow(nil)
+    monitor.follow(ids[0])
+    try await wait { first(monitor) != nil }
+    monitor.ask(toEnd: first(monitor))
+    open.yield()
+    await answer.value
+    #expect(monitor.confirming?.pid == 42 && monitor.notice == nil && !monitor.ending)
+    monitor.follow(nil)
+}
+
+@Test @MainActor func theStaleListAcceptsNothingUntilItIsReadAgain() async throws {
+    let requests = Requests()
+    let monitor = ProcessMonitor(
+        read: { _ in try processes(asked: await !requests.forced.isEmpty) },
+        end: { _, process in await requests.add(process) })
+    monitor.follow(ids[0])
+    try await wait { first(monitor) != nil }
+    let stale = first(monitor)
+    monitor.ask(toEnd: stale)
+    let answer = Task { await monitor.confirm() }
+    try await wait { monitor.notice != nil }
+    monitor.ask(toEnd: stale)
+    #expect(monitor.confirming == nil)
+    await answer.value
+    #expect(first(monitor)?.endRequested == true && !monitor.ending)
+    #expect(await requests.forced == [false])
+    monitor.follow(nil)
+}

@@ -33,7 +33,8 @@ func startProcess(t *testing.T, script string) *exec.Cmd {
 }
 
 func row(c *processControl, pid int) proc {
-	return c.label(rankings{CPU: []proc{{PID: pid}}}).CPU[0]
+	id, _ := identify(pid)
+	return c.label(rankings{CPU: []proc{{PID: pid, start: id.start}}}).CPU[0]
 }
 
 func endedBy(t *testing.T, cmd *exec.Cmd) syscall.Signal {
@@ -126,18 +127,26 @@ func TestProtectedProcesses(t *testing.T) {
 	}
 }
 
-func TestListedProcessesCanBeEnded(t *testing.T) {
+// Every eligible row must carry a token, and only for the process measured.
+func TestListedProcessesKeepTheirIdentity(t *testing.T) {
 	cmd := startProcess(t, ":")
 	lists, err := processes(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range (&processControl{}).label(lists).CPU {
-		if p.Token != "" && len(p.Token) != 24 {
-			t.Fatal(p)
+	for _, p := range (&processControl{}).label(lists).Memory {
+		id, ok := identify(p.PID)
+		if ok && id.start == p.start && eligible(p.PID, id) != (p.Token != "") {
+			t.Fatalf("wrong token: %+v", p)
+		}
+		if p.start == "" {
+			t.Fatalf("missing start time: %+v", p)
 		}
 	}
-	if p := row(&processControl{}, cmd.Process.Pid); p.Token == "" {
-		t.Fatal("missing token")
+	reused := rankings{CPU: []proc{{PID: cmd.Process.Pid, start: "1"}, {PID: cmd.Process.Pid}}}
+	for _, p := range (&processControl{}).label(reused).CPU {
+		if p.Token != "" {
+			t.Fatal("the PID belongs to another process now")
+		}
 	}
 }

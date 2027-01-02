@@ -245,6 +245,6 @@ func realSSHReadsLinuxMetricsAndProcesses() async throws {
     // Readings keep the original frame, which older agents require.
     let plain = fixture(#"printf '{"id":1,"v":1,"result":"%s"}\n' "$(printf %s "$request" | tr -d '"')""#)
     let frame = try await plain.request(.processes, as: String.self)
-    #expect(!frame.contains("pid") && !frame.contains("token") && !frame.contains("force"))
+    #expect(Set(frame.trimmingCharacters(in: ["{", "}"]).split(separator: ",")) == ["v:1", "id:1", "op:processes"])
     await plain.close()
 }

@@ -60,7 +60,7 @@ func (c *processControl) label(lists rankings) rankings {
 	for _, rows := range [][]proc{lists.CPU, lists.Memory} {
 		for i := range rows {
 			id, ok := identify(rows[i].PID)
-			if !ok || !eligible(rows[i].PID, id) || (rows[i].start != "" && rows[i].start != id.start) {
+			if !ok || !eligible(rows[i].PID, id) || rows[i].start != id.start {
 				continue
 			}
 			rows[i].Token = c.token(rows[i].PID, id)
@@ -78,8 +78,9 @@ type signalSent struct {
 func (c *processControl) end(pid int, token string, force bool) (signalSent, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// On Linux this handle stays tied to the process that has the PID now.
-	// Open it before the check, so the PID cannot change hands in between.
+	// On Linux, Go opens a pidfd here, which stays tied to the process that has
+	// the PID now. Open it before the check, so the PID cannot change hands in
+	// between. macOS has no such handle: the check runs right before the signal.
 	target, err := os.FindProcess(pid)
 	if err != nil {
 		return signalSent{}, changed

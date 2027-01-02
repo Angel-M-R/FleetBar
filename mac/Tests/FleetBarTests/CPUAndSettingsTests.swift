@@ -237,7 +237,7 @@ private actor Recorder {
 
 // AppKit has a single mouse. Tests run in parallel, so each window that
 // receives events waits for its turn.
-@MainActor private enum Mouse {
+@MainActor enum Mouse {
     static var taken = false
     static var waiting: [CheckedContinuation<Void, Never>] = []
 
