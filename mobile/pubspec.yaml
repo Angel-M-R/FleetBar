@@ -1,0 +1,26 @@
+name: fleetbar
+description: FleetBar for iOS and Android. Reads your machines over SSH.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  dartssh2: ^4.6.0
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  pinenacl: ^0.7.0
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

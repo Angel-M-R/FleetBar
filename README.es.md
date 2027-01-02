@@ -144,6 +144,10 @@ El historial de gráficos permanece en memoria hasta cinco minutos. Los procesos
 
 Para dejar de consultar un equipo, pulsa **Equipos → Quitar**. Si también quieres desinstalar el agente, elimina `~/.local/bin/fleetbar-agent` de ese equipo. La configuración opcional y el último resultado se conservan por separado.
 
+## iOS y Android
+
+La app móvil está en desarrollo en [mobile](mobile/). Lee los mismos agentes directamente por SSH con una clave propia y restringida. Aún no hay descargas. Consulta [qué funciona y cómo compilarla](mobile/README.md), en inglés.
+
 ## Compilar desde el código fuente
 
 Necesitas un Mac con Xcode seleccionado, Swift 6 o posterior y Go 1.26 o posterior.

@@ -106,6 +106,10 @@ Process names and PIDs are requested only while viewing **Procesos**. Command-li
 
 **Optional network tests are off by default.** Interface rates show current traffic in bytes per second. **Medir** measures throughput in Mbps to a LibreSpeed backend you configure. One click starts the test and can transfer up to **1 GiB** of payload per run. See [network settings and limits](service/README.md#choose-what-to-measure).
 
+## iOS and Android
+
+A mobile app is in development in [mobile](mobile/). It reads the same agents directly over SSH with its own restricted key. There are no downloads yet. See [what works and how to build it](mobile/README.md).
+
 ## Build from source
 
 Use a Mac with Xcode, Swift 6 or newer and Go 1.26 or newer. Select Xcode as your active developer directory.
