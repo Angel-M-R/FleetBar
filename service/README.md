@@ -95,7 +95,7 @@ Without `force`, the agent sends `SIGTERM`. `{"result":{"sent":true}}` means the
 
 The token seals the PID with the start time and name of the process, and it is only valid in the current session. The agent checks it again right before the signal. A process that exited, a PID reused by another process or any other token returns `changed`. On Linux 5.4 or later, the agent holds a handle to the process during that check, so the PID cannot change hands before the signal. macOS offers no such handle, which leaves a gap of microseconds.
 
-Processes of other users, the agent itself and the process that started it are listed without a token. An agent running as root lists none with a token. Forcing without asking first returns `notRequested`, and `protected` means the system denied the signal. A request without a PID or token is invalid and ends the session.
+Processes of other users, the agent itself and the process that started it are listed without a token. An agent running as root lists none with a token. Forcing without asking first returns `notRequested`, and `protected` means that the process is one of those or that the system denied the signal. A request without a PID or token is invalid and ends the session.
 
 Anyone who can run the agent over SSH can end that account’s processes, including with a key restricted to the agent. Use a dedicated account if a client should only read metrics. Clients must ask for confirmation.
 
