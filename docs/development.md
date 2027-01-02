@@ -1,6 +1,6 @@
 # Working on FleetBar
 
-The macOS app and the standalone agent share a small JSON protocol over pipes. Protocol changes should be covered by tests in both [FleetCore](../mac/Tests/FleetCoreTests/) and [the agent](../service/). The [agent guide](../service/README.md#use-the-agent-independently) describes the requests. The [mobile app](../mobile/README.md) has its own client for the same protocol, so check [its tests](../mobile/test/) too.
+The macOS app and the standalone agent share a small JSON protocol over pipes. Protocol changes should be covered by tests in both [FleetCore](../mac/Tests/FleetCoreTests/) and [the agent](../service/). The [agent guide](../service/README.md#use-the-agent-independently) describes the requests. The [mobile app](../app/README.md) has its own client for the same protocol, so check [its tests](../app/test/) too.
 
 ## Build on macOS
 

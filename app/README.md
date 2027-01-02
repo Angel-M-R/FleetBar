@@ -32,7 +32,7 @@ To revoke a phone, delete its line, which ends in `FleetBar`, from `~/.ssh/autho
 
 ## Build and test
 
-Use Flutter 3.47 or later. Android needs its SDK and a full JDK 17 or later. iOS needs a Mac with Xcode. Run these commands from `mobile/`.
+Use Flutter 3.47 or later. Android needs its SDK and a full JDK 17 or later. iOS needs a Mac with Xcode. Run these commands from `app/`.
 
 ```sh
 dart format --set-exit-if-changed lib test integration_test test_driver
@@ -53,6 +53,8 @@ tool/e2e.sh emulator-5554 10.0.2.2     # Android emulator
 tool/e2e.sh SIMULATOR_ID 127.0.0.1     # iOS Simulator
 tool/fixture.sh stop
 ```
+
+Use Android Emulator 37.4 or later. Version 37.3.10 exits with code 132 as soon as Flutter draws with Impeller, because it does not accept an empty `glInvalidateFramebuffer` call. Phones are not affected. If you have to stay on that version, add `--no-enable-impeller` to `flutter run` or at the end of the `tool/e2e.sh` command.
 
 `tool/e2e.sh` deletes the hosts and key of the app on that device. It adds a host from scratch, authorizes the generated key and reads the metrics. It then saves screenshots with made-up data in `build/screenshots`.
 

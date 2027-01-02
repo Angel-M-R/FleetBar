@@ -146,7 +146,7 @@ Para dejar de consultar un equipo, pulsa **Equipos → Quitar**. Si también qui
 
 ## iOS y Android
 
-La app móvil está en desarrollo en [mobile](mobile/). Lee los mismos agentes directamente por SSH con una clave propia y restringida. Aún no hay descargas. Consulta [qué funciona y cómo compilarla](mobile/README.md), en inglés.
+La app móvil está en desarrollo en [`app/`](app/). Lee los mismos agentes directamente por SSH con una clave propia y restringida. Aún no hay descargas. Consulta [qué funciona y cómo compilarla](app/README.md), en inglés.
 
 ## Compilar desde el código fuente
 

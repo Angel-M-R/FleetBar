@@ -99,6 +99,7 @@ The [agent guide](service/README.md) includes sample SSH settings, network confi
 | --- | --- |
 | [`mac/`](mac/) | SwiftUI and AppKit menu bar app. Keeps up to five minutes of chart samples in memory. |
 | [`service/`](service/) | Go agent for Linux and macOS. Reports metrics over standard input and output, locally or through SSH. It opens no listening socket. |
+| [`app/`](app/) | Flutter app for iOS and Android, in development. Runs the same agents over SSH from the phone. |
 
 FleetBar reuses a session per monitored host. It polls about every five seconds while open and every ten seconds if a CPU is pinned with the panel closed. With no CPU pinned, closing the panel stops polling. An explicitly started speed test can finish in the background.
 
@@ -108,7 +109,7 @@ Process names and PIDs are requested only while viewing **Procesos**. Command-li
 
 ## iOS and Android
 
-A mobile app is in development in [mobile](mobile/). It reads the same agents directly over SSH with its own restricted key. There are no downloads yet. See [what works and how to build it](mobile/README.md).
+A mobile app is in development in [`app/`](app/). It reads the same agents directly over SSH with its own restricted key. There are no downloads yet. See [what works and how to build it](app/README.md).
 
 ## Build from source
 
