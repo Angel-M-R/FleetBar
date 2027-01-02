@@ -12,6 +12,10 @@ type proc struct {
 	Name string  `json:"name"`
 	CPU  float64 `json:"cpuPercent"`
 	RSS  int64   `json:"rssBytes"`
+	// Present only for a process that this agent can end.
+	Token string `json:"token,omitempty"`
+	Asked bool   `json:"endRequested,omitempty"`
+	start string
 }
 
 type rankings struct {

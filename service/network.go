@@ -70,11 +70,13 @@ func (p *pingProbe) read(ctx context.Context, address string) Probe {
 		go func() {
 			ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 			defer cancel()
-			path := "/bin/ping"
+			// Bound the wait for each reply. Without it, ping outlives the
+			// deadline when every packet is lost and reports nothing.
+			path, wait := "/bin/ping", "1"
 			if runtime.GOOS == "darwin" {
-				path = "/sbin/ping"
+				path, wait = "/sbin/ping", "1000"
 			}
-			cmd := exec.CommandContext(ctx, path, "-n", "-c", "3", address)
+			cmd := exec.CommandContext(ctx, path, "-n", "-c", "3", "-W", wait, address)
 			cmd.Env = []string{"LC_ALL=C"}
 			data, _ := cmd.Output()
 			result := parsePing(data, time.Now().UTC())

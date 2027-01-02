@@ -10,16 +10,18 @@ import (
 )
 
 func TestStrictFrames(t *testing.T) {
-	for _, bad := range []string{`{}`, `{"v":1,"id":1,"op":"sample","target":"file"}`, `{"v":2,"id":1,"op":"sample"}`, `{"v":1,"id":0,"op":"processes"}`, `{"v":1,"id":1,"op":"sample"}{}`, `{"v":1,"id":1,"op":"disks","path":"/"}`} {
+	for _, bad := range []string{`{}`, `{"v":1,"id":1,"op":"sample","target":"file"}`, `{"v":2,"id":1,"op":"sample"}`, `{"v":1,"id":0,"op":"processes"}`, `{"v":1,"id":1,"op":"sample"}{}`, `{"v":1,"id":1,"op":"disks","path":"/"}`,
+		`{"v":1,"id":1,"op":"endProcess"}`, `{"v":1,"id":1,"op":"endProcess","pid":7}`, `{"v":1,"id":1,"op":"endProcess","pid":-7,"token":"a"}`,
+		`{"v":1,"id":1,"op":"endProcess","pid":7,"token":"a","signal":9}`, `{"v":1,"id":1,"op":"sample","pid":7}`, `{"v":1,"id":1,"op":"processes","force":true}`} {
 		if _, err := parseRequest([]byte(bad)); err == nil {
 			t.Fatal("unexpected frame", bad)
 		}
 	}
 	c := collector{}
-	if c.respond(context.Background(), request{1, 1, "other"}).Error != "unsupported" {
+	if c.respond(context.Background(), request{Version: 1, ID: 1, Op: "other"}).Error != "unsupported" {
 		t.Fatal("unrecognized operation")
 	}
-	if c.respond(context.Background(), request{1, 2, "speedTest"}).Error != "disabled" {
+	if c.respond(context.Background(), request{Version: 1, ID: 2, Op: "speedTest"}).Error != "disabled" {
 		t.Fatal("opt-in required")
 	}
 }
@@ -37,7 +39,7 @@ func TestDuplexStream(t *testing.T) {
 	responseStream := json.NewDecoder(replies)
 	go func() {
 		for i, op := range []string{"sample", "speedTest", "unknown", "disks"} {
-			if err := json.NewEncoder(requests).Encode(request{1, uint32(i + 1), op}); err != nil {
+			if err := json.NewEncoder(requests).Encode(request{Version: 1, ID: uint32(i + 1), Op: op}); err != nil {
 				return
 			}
 		}
@@ -101,7 +103,7 @@ func TestCancelDiskScanByIDAndReopen(t *testing.T) {
 	go func() { done <- serve(ctx, respond, reader, writer); writer.Close() }()
 	send := func(id uint32, op string) {
 		t.Helper()
-		if err := json.NewEncoder(requests).Encode(request{1, id, op}); err != nil {
+		if err := json.NewEncoder(requests).Encode(request{Version: 1, ID: id, Op: op}); err != nil {
 			t.Fatal(err)
 		}
 	}

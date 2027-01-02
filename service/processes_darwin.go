@@ -36,7 +36,7 @@ func parsePS(text string) []proc {
 		if e1 != nil || e2 != nil || e3 != nil || pid <= 0 || usage < 0 || math.IsNaN(usage) || math.IsInf(usage, 0) || rss < 0 {
 			continue
 		}
-		rows = append(rows, proc{pid, filepath.Base(strings.Join(f[3:], " ")), usage, rss * 1024})
+		rows = append(rows, proc{PID: pid, Name: filepath.Base(strings.Join(f[3:], " ")), CPU: usage, RSS: rss * 1024})
 	}
 	return rows
 }

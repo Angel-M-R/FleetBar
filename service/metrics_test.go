@@ -55,7 +55,7 @@ func TestNetworkChangesAreGaps(t *testing.T) {
 func TestLeadersAreBoundedStableAndIndependent(t *testing.T) {
 	var rows []proc
 	for i := 1; i <= 27; i++ {
-		rows = append(rows, proc{i, "name", float64(27 - i), int64(i)})
+		rows = append(rows, proc{PID: i, Name: "name", CPU: float64(27 - i), RSS: int64(i)})
 	}
 	rows[0].Name = "live\napp\u202e"
 	rows[1].CPU = rows[0].CPU

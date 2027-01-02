@@ -84,7 +84,10 @@ func processes(ctx context.Context) (rankings, error) {
 		if !ok || p.start != prev.start || p.ticks < prev.ticks {
 			continue
 		}
-		rows = append(rows, proc{pid, p.name, 100 * float64(p.ticks-prev.ticks) / ticks, p.rss})
+		rows = append(rows, proc{
+			PID: pid, Name: p.name, CPU: 100 * float64(p.ticks-prev.ticks) / ticks, RSS: p.rss,
+			start: strconv.FormatUint(p.start, 10),
+		})
 	}
 	return leaders(rows), nil
 }

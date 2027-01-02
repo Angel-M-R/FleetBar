@@ -52,10 +52,22 @@ type counters struct {
 
 const gib = 1 << 30
 
-func readCounters(device string) counters {
+func readCounters(ctx context.Context, device string) counters {
 	times, _ := cpu.Times(true)
 	nics, _ := gnet.IOCounters(true)
-	return counters{time.Now(), times, selectDevice(nics, device)}
+	at := time.Now()
+	if device != "" {
+		return counters{at, times, selectDevice(nics, device)}
+	}
+	// The default route is the host's own traffic. Without one, take the
+	// busiest device.
+	selected := selectDevice(nics, "")
+	if name := defaultDevice(ctx); name != "" {
+		if nic := selectDevice(nics, name); nic != nil {
+			selected = nic
+		}
+	}
+	return counters{at, times, selected}
 }
 
 // Keep the selected device stable. Summing bridge, tunnel and physical
@@ -145,18 +157,19 @@ type collector struct {
 	previous counters
 	probe    pingProbe
 	speed    speedTests
+	control  processControl
 }
 
 func (c *collector) sample(ctx context.Context) (metrics, error) {
 	if c.previous.at.IsZero() {
-		c.previous = readCounters(c.cfg.Interface)
+		c.previous = readCounters(ctx, c.cfg.Interface)
 		select {
 		case <-ctx.Done():
 			return metrics{}, ctx.Err()
 		case <-time.After(350 * time.Millisecond):
 		}
 	}
-	next := readCounters(c.cfg.Interface)
+	next := readCounters(ctx, c.cfg.Interface)
 	m := metrics{OS: runtime.GOOS, CPU: usage(c.previous.cpus, next.cpus), ProcessesSupported: true, DisksSupported: true}
 	m.Network.RX, m.Network.TX = traffic(c.previous, next)
 	c.previous = next
@@ -168,7 +181,8 @@ func (c *collector) sample(ctx context.Context) (metrics, error) {
 		m.CPU.Temperature = cpuTemperature(ctx)
 	}
 	if v, err := mem.VirtualMemory(); err == nil && v.Total > 0 && v.Available <= v.Total {
-		m.Memory = &memory{float64(v.Total) / gib, float64(v.Available) / gib, 100 * float64(v.Total-v.Available) / float64(v.Total)}
+		free := availableMemory(ctx, v)
+		m.Memory = &memory{float64(v.Total) / gib, float64(free) / gib, 100 * float64(v.Total-free) / float64(v.Total)}
 	}
 	root := c.cfg.Volume
 	if root == "" {
