@@ -97,8 +97,9 @@ private func sampleProcesses(_ id: UUID) throws -> ProcessSnapshot {
     ]
     let rows = names.enumerated().map { index, name in
         let cpu = [225.8, 118.4, 55, 38.5, 27.1, 9.2, 4.1, 2.0, 0.02, 0][index]
+        let token = ["buildkitd", "dockerd"].contains(name) ? "" : #","token":"example""#
         return """
-            {"pid":\(1401 + index),"name":"\(name)","cpuPercent":\(cpu),"rssBytes":\((index + 1) * 157_286_400)}
+            {"pid":\(1401 + index),"name":"\(name)","cpuPercent":\(cpu),"rssBytes":\((index + 1) * 157_286_400)\(token)}
             """
     }
     let json = """
