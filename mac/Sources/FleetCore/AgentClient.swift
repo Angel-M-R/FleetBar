@@ -14,11 +14,24 @@ public enum SpeedTestIssue: String, Error, Equatable, Sendable {
     }
 }
 
+public enum ProcessIssue: String, Error, Equatable, Sendable {
+    case changed, protected, notRequested
+
+    public var message: String {
+        switch self {
+        case .changed: "El proceso ya había terminado o ha cambiado."
+        case .protected: "El agente no puede cerrar este proceso."
+        case .notRequested: "Pide primero el cierre normal."
+        }
+    }
+}
+
 public enum AgentError: Error, Equatable, Sendable {
     case setup, forbidden, rateLimited, unavailable, invalidResponse, network
 
     static func remote(_ code: String) -> any Error {
         if let issue = SpeedTestIssue(rawValue: code) { return issue }
+        if let issue = ProcessIssue(rawValue: code) { return issue }
         switch code {
         case "disabled": return AgentError.forbidden
         case "cooldown": return AgentError.rateLimited
@@ -59,6 +72,8 @@ private struct Rankings: Decodable, Sendable {
     let byCpu: [ProcessReading]
     let byMemory: [ProcessReading]
 }
+
+private struct SignalReply: Decodable, Sendable { let sent: Bool }
 
 /// Only the Mac assigns identities and timestamps. Agent responses cannot
 /// introduce new destinations or replace the readings of another host.
@@ -136,6 +151,14 @@ public actor AgentClient {
             })
         else { throw AgentError.invalidResponse }
         return ProcessSnapshot(machineId: machineID, sampledAt: .now, byCpu: lists.byCpu, byMemory: lists.byMemory)
+    }
+
+    /// Asks the process to quit, or forces it if it was already asked. Never retried.
+    public func endProcess(machineID: UUID, process: ProcessReading) async throws {
+        guard let session = sessions[machineID], let token = process.token else { throw AgentError.unavailable }
+        let target = ProcessTarget(pid: process.pid, token: token, force: process.endRequested)
+        let reply = try await session.request(.endProcess, as: SignalReply.self, target: target)
+        guard reply.sent else { throw AgentError.invalidResponse }
     }
 
     public func runSpeedTest(machineID: UUID) async throws -> SpeedTestResult {

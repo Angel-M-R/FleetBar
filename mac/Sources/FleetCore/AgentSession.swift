@@ -47,20 +47,29 @@ struct AgentCommand: Sendable, Equatable {
 }
 
 enum Operation: String, Encodable, Sendable {
-    case sample, processes, disks, speedTest
+    case sample, processes, disks, speedTest, endProcess
     var timeout: Duration {
         switch self {
-        case .sample: .seconds(5)
+        case .sample, .endProcess: .seconds(5)
         case .processes, .disks: .seconds(8)
         case .speedTest: .seconds(27)
         }
     }
 }
 
+struct ProcessTarget: Sendable {
+    let pid: Int
+    let token: String
+    let force: Bool
+}
+
 private struct Request: Encodable {
     let v = 1
     let id: UInt32
     let op: String
+    var pid: Int?
+    var token: String?
+    var force: Bool?
 }
 
 private struct Header: Decodable {
@@ -99,7 +108,7 @@ actor AgentSession {
     init(command: AgentCommand) { self.command = command }
 
     func request<T: Decodable & Sendable>(
-        _ operation: Operation, as type: T.Type, timeout: Duration? = nil
+        _ operation: Operation, as type: T.Type, timeout: Duration? = nil, target: ProcessTarget? = nil
     ) async throws -> T {
         try Task.checkCancellation()
         closeWhenIdle = false
@@ -116,6 +125,9 @@ actor AgentSession {
                 if let key = pending.first(where: { $0.value.operation == operation })?.key {
                     if operation == .speedTest {
                         reply.resume(throwing: AgentError.rateLimited)
+                    } else if operation == .endProcess {
+                        // Never answer for a different process.
+                        reply.resume(throwing: AgentError.unavailable)
                     } else {
                         pending[key]?.replies[reader] = reply
                     }
@@ -133,7 +145,10 @@ actor AgentSession {
                     await self?.expired(requestID)
                 }
                 pending[requestID] = Pending(operation: operation, replies: [reader: reply], timer: timer)
-                send(Request(id: requestID, op: operation.rawValue))
+                send(
+                    Request(
+                        id: requestID, op: operation.rawValue, pid: target?.pid, token: target?.token,
+                        force: target?.force))
             }
         } onCancel: {
             if operation == .disks {

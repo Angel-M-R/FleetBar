@@ -234,11 +234,29 @@ private actor Recorder {
     #expect(FleetModel(defaults: defaults).fields == RowMetric.standard)
 }
 
+// AppKit has a single mouse. Tests run in parallel, so each window that
+// receives events waits for its turn.
+@MainActor private enum Mouse {
+    static var taken = false
+    static var waiting: [CheckedContinuation<Void, Never>] = []
+
+    static func take() async {
+        if taken { await withCheckedContinuation { waiting.append($0) } }
+        taken = true
+    }
+
+    static func release() {
+        if waiting.isEmpty { taken = false } else { waiting.removeFirst().resume() }
+    }
+}
+
 @MainActor
 func withOffscreenView<Content: View>(
     _ view: Content, scheme: ColorScheme,
     action: @MainActor (NSWindow, NSView) async throws -> Void
 ) async throws {
+    await Mouse.take()
+    defer { Mouse.release() }
     let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme))
     let window = NSWindow(
         contentRect: NSRect(origin: .zero, size: host.fittingSize),

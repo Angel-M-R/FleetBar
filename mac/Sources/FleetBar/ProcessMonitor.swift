@@ -6,6 +6,7 @@ import Foundation
 @MainActor
 final class ProcessMonitor: ObservableObject {
     typealias Reader = @Sendable (UUID) async throws -> ProcessSnapshot
+    typealias Ender = @Sendable (UUID, ProcessReading) async throws -> Void
     enum State: Equatable {
         case idle, loading
         case ready(ProcessSnapshot)
@@ -14,12 +15,20 @@ final class ProcessMonitor: ObservableObject {
 
     @Published private(set) var state: State = .idle
     @Published private(set) var paused = false
+    /// Waiting for the person to confirm. Nothing is sent before that.
+    @Published private(set) var confirming: ProcessReading?
+    @Published private(set) var ending = false
+    @Published private(set) var notice: String?
     private let read: Reader
+    private let end: Ender
     private var machineID: UUID?
     private var request: Task<Void, Never>?
     private var nextRead: ContinuousClock.Instant?
 
-    init(read: @escaping Reader) { self.read = read }
+    init(read: @escaping Reader, end: @escaping Ender = { _, _ in throw AgentError.forbidden }) {
+        self.read = read
+        self.end = end
+    }
 
     func follow(_ target: UUID?, force: Bool = false) {
         if target != machineID {
@@ -29,6 +38,9 @@ final class ProcessMonitor: ObservableObject {
             machineID = target
             state = .idle
             paused = false
+            confirming = nil
+            ending = false
+            notice = nil
         }
         guard let id = target, !paused, request == nil else { return }
         if let nextRead, .now < nextRead {
@@ -55,6 +67,37 @@ final class ProcessMonitor: ObservableObject {
             }
             self?.request = nil
         }
+    }
+
+    func ask(toEnd process: ProcessReading?) {
+        guard !ending, process?.canEnd != false else { return }
+        confirming = process
+        if process != nil { notice = nil }
+    }
+
+    func confirm() async {
+        guard let id = machineID, let process = confirming, !ending else { return }
+        ending = true
+        let outcome: String
+        do {
+            try await end(id, process)
+            outcome =
+                process.endRequested
+                ? "Se ha forzado el cierre de \(process.name)." : "Se ha pedido a \(process.name) que termine."
+        } catch let issue as ProcessIssue {
+            outcome = issue.message
+        } catch {
+            outcome = "No se pudo confirmar el cierre. Comprueba la lista."
+        }
+        guard machineID == id else { return }
+        ending = false
+        confirming = nil
+        notice = outcome
+        // Give it a moment to quit, then show what is left.
+        try? await Task.sleep(for: .milliseconds(600))
+        guard machineID == id else { return }
+        paused = false
+        follow(id, force: true)
     }
 
     func togglePause() {

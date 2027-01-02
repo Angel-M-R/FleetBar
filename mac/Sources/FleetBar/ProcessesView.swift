@@ -37,7 +37,12 @@ struct ProcessesView: View {
                         .controlSize(.small)
                     }
                     .font(.callout).foregroundStyle(.secondary)
-                    ProcessTable(snapshot: snapshot, order: $order)
+                    if let notice = monitor.notice {
+                        Label(notice, systemImage: "info.circle")
+                            .font(.callout).lineLimit(2).truncationMode(.middle)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ProcessTable(snapshot: snapshot, order: $order) { monitor.ask(toEnd: $0) }
                     Text("100 % de CPU equivale a un procesador lógico. La RAM indica la memoria residente.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -46,6 +51,18 @@ struct ProcessesView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(.vertical, 12)
+        .disabled(monitor.confirming != nil)
+        .accessibilityHidden(monitor.confirming != nil)
+        .overlay {
+            if let process = monitor.confirming {
+                ZStack {
+                    Palette.surface.opacity(0.75)
+                    EndConfirmation(
+                        process: process, ending: monitor.ending, cancel: { monitor.ask(toEnd: nil) },
+                        confirm: { Task { await monitor.confirm() } })
+                }
+            }
+        }
     }
 
     private func message(_ text: String) -> some View {
@@ -56,13 +73,52 @@ struct ProcessesView: View {
     }
 }
 
+// A system alert would take the focus and close the menu bar panel.
+private struct EndConfirmation: View {
+    let process: ProcessReading
+    let ending: Bool
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(process.endRequested ? "¿Forzar el cierre de \(process.name)?" : "¿Cerrar \(process.name)?")
+                .font(.headline).lineLimit(3).accessibilityAddTraits(.isHeader)
+            Text(
+                process.endRequested
+                    ? "PID \(String(process.pid)). Sigue abierto después de pedirle que termine. Se cerrará de inmediato, sin guardar nada."
+                    : "PID \(String(process.pid)). Se le pedirá que termine. Puedes perder los cambios sin guardar."
+            )
+            .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancelar", action: cancel).keyboardShortcut(.cancelAction)
+                Button(process.endRequested ? "Forzar cierre" : "Cerrar proceso", role: .destructive, action: confirm)
+                    .tint(.red).buttonStyle(.borderedProminent)
+            }
+            .disabled(ending)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(16)
+        .frame(width: 300)
+        .background(.background, in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)) }
+        .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
 enum ProcessOrder { case cpu, memory }
 
 struct ProcessTable: View {
     let snapshot: ProcessSnapshot
     @Binding var order: ProcessOrder
+    var end: (ProcessReading) -> Void = { _ in }
 
     private var rows: [ProcessReading] { order == .cpu ? snapshot.byCpu : snapshot.byMemory }
+
+    private var closable: Bool { (snapshot.byCpu + snapshot.byMemory).contains(where: \.canEnd) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,6 +127,7 @@ struct ProcessTable: View {
                 Text("PID").frame(width: 46, alignment: .trailing)
                 sortButton("CPU", .cpu, width: 63)
                 sortButton("RAM", .memory, width: 66)
+                if closable { Color.clear.frame(width: 18, height: 1) }
             }
             .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
             Divider()
@@ -80,25 +137,48 @@ struct ProcessTable: View {
             }
             ForEach(rows) { process in
                 HStack(spacing: 6) {
-                    Text(verbatim: process.name)
-                        .truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                        .help(process.name)
-                    Text(verbatim: String(process.pid)).font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
-                    Text(process.cpuText)
-                        .fontWeight(order == .cpu ? .semibold : .regular)
-                        .frame(width: 63, alignment: .trailing)
-                    Text(process.memoryText)
-                        .fontWeight(order == .memory ? .semibold : .regular)
-                        .frame(width: 66, alignment: .trailing)
+                    HStack(spacing: 6) {
+                        Text(verbatim: process.name)
+                            .truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                            .help(process.name)
+                        Text(verbatim: String(process.pid)).font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
+                        Text(process.cpuText)
+                            .fontWeight(order == .cpu ? .semibold : .regular)
+                            .frame(width: 63, alignment: .trailing)
+                        Text(process.memoryText)
+                            .fontWeight(order == .memory ? .semibold : .regular)
+                            .frame(width: 66, alignment: .trailing)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(process.name), PID \(String(process.pid))")
+                    .accessibilityValue("CPU \(process.cpuText), memoria \(process.memoryText)")
+                    if closable { endButton(process) }
                 }
                 .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.9)
                 .frame(height: 32)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(process.name), PID \(String(process.pid))")
-                .accessibilityValue("CPU \(process.cpuText), memoria \(process.memoryText)")
                 Divider()
             }
+        }
+    }
+
+    @ViewBuilder private func endButton(_ process: ProcessReading) -> some View {
+        if process.canEnd {
+            let title = process.endRequested ? "Forzar el cierre de \(process.name)" : "Cerrar \(process.name)"
+            Button {
+                end(process)
+            } label: {
+                Image(systemName: process.endRequested ? "xmark.octagon.fill" : "xmark.circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(process.endRequested ? Palette.text(.high) : .secondary)
+                    .frame(width: 18, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .help("\(title)…")
+        } else {
+            Color.clear.frame(width: 18, height: 1)
         }
     }
 
