@@ -7,8 +7,8 @@
   App nativa para macOS · Conexión directa por SSH · Licencia MIT
 </p>
 <p align="center">
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip"><strong>Descargar para Mac</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.3">Agentes remotos</a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/FleetBar-v0.1.0-beta.4-universal.zip"><strong>Descargar para Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.4">Agentes remotos</a> &nbsp;·&nbsp;
   <a href="README.md">English</a>
 </p>
 
@@ -56,16 +56,16 @@ Con los agentes anteriores seguirás viendo el resumen. Instala el actual en cad
   </picture>
 </p>
 
-El botón ⓧ pide confirmación y después solicita al proceso que termine. Si sigue abierto, puedes forzar el cierre con una segunda confirmación. Solo aparece en los procesos de la cuenta que ejecuta el agente y requiere el agente de la Beta 3 en cada equipo.
+El botón ⓧ pide confirmación y después solicita al proceso que termine. Si sigue abierto, puedes forzar el cierre con una segunda confirmación. Solo aparece en los procesos de la cuenta que ejecuta el agente y requiere el agente de la Beta 3 o posterior en cada equipo.
 </details>
 
 ## Instalar en el Mac
 
-1. [Descarga FleetBar 0.1.0 Beta 3](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip). Requiere macOS 14 o posterior, en Apple Silicon o Intel. El agente de tu Mac ya viene incluido.
+1. [Descarga FleetBar 0.1.0 Beta 4](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/FleetBar-v0.1.0-beta.4-universal.zip). Requiere macOS 14 o posterior, en Apple Silicon o Intel. El agente de tu Mac ya viene incluido.
 2. Descomprime el ZIP, mueve `FleetBar.app` a Aplicaciones y ábrela. Pulsa el icono de la barra de menús para ver **Este Mac**.
 
 > [!IMPORTANT]
-> Esta versión preliminar tiene firma local y aún no está notarizada por Apple. macOS puede avisar o impedir que se abra. También puedes [compilarla desde el código fuente](#compilar-desde-el-código-fuente). Dispones de las [sumas SHA-256](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/SHA256SUMS) de todas las descargas.
+> Esta versión preliminar tiene firma local y aún no está notarizada por Apple. macOS puede avisar o impedir que se abra. También puedes [compilarla desde el código fuente](#compilar-desde-el-código-fuente). Dispones de las [sumas SHA-256](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/SHA256SUMS) de todas las descargas.
 
 ## Añadir otro equipo
 
@@ -93,9 +93,9 @@ Según la salida del comando, descarga y descomprime el archivo correspondiente 
 
 | Resultado | Agente |
 | --- | --- |
-| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-amd64.tar.gz) |
-| `Linux aarch64` o `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-arm64.tar.gz) |
-| `Darwin arm64` o `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-darwin-universal.tar.gz) |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/fleetbar-agent-v0.1.0-beta.4-linux-amd64.tar.gz) |
+| `Linux aarch64` o `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/fleetbar-agent-v0.1.0-beta.4-linux-arm64.tar.gz) |
+| `Darwin arm64` o `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/fleetbar-agent-v0.1.0-beta.4-darwin-universal.tar.gz) |
 
 ### 3. Instálalo desde el Mac
 

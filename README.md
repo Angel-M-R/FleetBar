@@ -7,8 +7,8 @@
   Native macOS app · Direct SSH connections · MIT
 </p>
 <p align="center">
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.3">Remote agents</a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/FleetBar-v0.1.0-beta.4-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.4">Remote agents</a> &nbsp;·&nbsp;
   <a href="README.es.md">Español</a>
 </p>
 
@@ -56,16 +56,16 @@ Older agents still show the summary. Install the current one on each remote mach
   </picture>
 </p>
 
-The ⓧ button asks for confirmation and then asks the process to quit. If it stays open, you can force it with a second confirmation. The button only appears for processes of the account that runs the agent, and it needs the Beta 3 agent on each machine.
+The ⓧ button asks for confirmation and then asks the process to quit. If it stays open, you can force it with a second confirmation. The button only appears for processes of the account that runs the agent, and it needs the Beta 3 agent or later on each machine.
 </details>
 
 ## Start on your Mac
 
-1. Download [FleetBar 0.1.0 Beta 3 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
+1. Download [FleetBar 0.1.0 Beta 4 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/FleetBar-v0.1.0-beta.4-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
 2. Unzip it, move `FleetBar.app` to Applications and open it. Click the waveform icon in the menu bar. **Este Mac** is ready to use.
 
 > [!IMPORTANT]
-> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/SHA256SUMS) are available for every download.
+> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/SHA256SUMS) are available for every download.
 
 ## Add a remote host
 
@@ -79,9 +79,9 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes studio uname -sm
 
 | Output of `uname -sm` | Download |
 | --- | --- |
-| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-amd64.tar.gz) |
-| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-arm64.tar.gz) |
-| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-darwin-universal.tar.gz) |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/fleetbar-agent-v0.1.0-beta.4-linux-amd64.tar.gz) |
+| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/fleetbar-agent-v0.1.0-beta.4-linux-arm64.tar.gz) |
+| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.4/fleetbar-agent-v0.1.0-beta.4-darwin-universal.tar.gz) |
 
 **3. Install from the extracted folder.** Replace `studio` with your SSH alias. The script installs a single executable under `~/.local/bin` on the remote machine. It needs no `sudo`.
 

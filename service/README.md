@@ -2,7 +2,7 @@
 
 This is the small Go executable bundled with [FleetBar](https://github.com/Angel-M-R/FleetBar). You can also use it on its own. It reads metrics under the current user account and can end that user’s processes on request. It needs no root privileges, API key, database, open inbound port beyond SSH, or background service.
 
-[Instalación en español](https://github.com/Angel-M-R/FleetBar/blob/main/README.es.md) · [Download packages](https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.3)
+[Instalación en español](https://github.com/Angel-M-R/FleetBar/blob/main/README.es.md) · [Download packages](https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.4)
 
 ## Connect another machine
 
