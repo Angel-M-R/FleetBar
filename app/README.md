@@ -1,6 +1,6 @@
 # FleetBar for iOS and Android
 
-An early version of the mobile app, built with Flutter. It is not published in any store or release yet. The interface is in Spanish, like the Mac app.
+An early version of the mobile app, built with Flutter. The [releases](https://github.com/Angel-M-R/FleetBar/releases) include an APK for Android 7 or later. It is not in any store, and there is no iOS download yet. The interface is in Spanish, like the Mac app.
 
 The phone connects directly to each host over SSH and runs the same [agent](../service/README.md) as the Mac app, with the same protocol. There is no account or central server. The phone must be able to reach each host, for example on the same network or through a VPN.
 
@@ -42,7 +42,7 @@ flutter build apk --release
 flutter build ios --release --no-codesign
 ```
 
-The release APK is signed with the local debug key. That is enough to try it on your own phone, but not to distribute it. Running on a real iPhone needs an Apple developer team selected in Xcode.
+Your release APK is signed with the local debug key. That is enough to try it on your own phone, but Android will not install it over a downloaded one. The published APK is signed with a separate key by [package-android.sh](../scripts/package-android.sh). Running on a real iPhone needs an Apple developer team selected in Xcode.
 
 The SSH tests use the real agent inside a disposable container that only listens on loopback. They need Docker and Go.
 

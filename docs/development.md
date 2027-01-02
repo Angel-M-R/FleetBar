@@ -48,9 +48,17 @@ The overview and CPU detail are in `fleet-light.png` and `fleet-dark.png`. Revie
 
 ## Package locally
 
+Build the signed APK first, on a computer with Flutter and the release key. The key is kept outside the repository. Losing it means that installed apps can no longer be updated, so keep a backup.
+
+```sh
+FLEETBAR_SIGNING="/absolute/path/to/key.properties" ./scripts/package-android.sh
+```
+
+Copy the APK to the same `dist/android` folder on the Mac and package everything there.
+
 ```sh
 ./scripts/package.sh
 (cd dist/v0.1.0-beta.5 && shasum -a 256 -c SHA256SUMS)
 ```
 
-The script reads the release version from the agent, checks it against `CFBundleShortVersionString` and produces a universal app ZIP, three agent archives and a SHA-256 manifest. It verifies the local signature again after extracting the ZIP. It does not publish to GitHub. Keep [third-party notices](../service/THIRD_PARTY_NOTICES.txt) in sync with the dependencies linked into the binaries.
+The script reads the release version from the agent, checks it against `CFBundleShortVersionString` and produces a universal app ZIP, three agent archives, the APK and a SHA-256 manifest. It verifies the local signature again after extracting the ZIP. It does not publish to GitHub. Keep [third-party notices](../service/THIRD_PARTY_NOTICES.txt) in sync with the dependencies linked into the binaries.

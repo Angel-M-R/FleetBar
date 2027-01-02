@@ -37,7 +37,12 @@ for platform in darwin-universal linux-amd64 linux-arm64; do
         -czf "$output/$name.tar.gz" -C "$stage" "$name"
 done
 
-(cd "$output" && shasum -a 256 *.zip *.tar.gz > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+# The APK comes from package-android.sh, maybe on another computer.
+apk="dist/android/FleetBar-$tag-android.apk"
+[[ -f "$apk" ]] || { echo "Missing $apk. Run scripts/package-android.sh first." >&2; exit 1; }
+cp "$apk" "$output/"
+
+(cd "$output" && shasum -a 256 *.zip *.tar.gz *.apk > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
 if [[ -e "dist/$tag" ]]; then mv "dist/$tag" "$stage/previous"; fi
 mv "$output" "dist/$tag"
 echo "Local packages in $PWD/dist/$tag"

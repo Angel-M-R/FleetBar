@@ -146,7 +146,7 @@ Para dejar de consultar un equipo, pulsa **Equipos → Quitar**. Si también qui
 
 ## iOS y Android
 
-La app móvil está en desarrollo en [`app/`](app/). Lee los mismos agentes directamente por SSH con una clave propia y restringida. Aún no hay descargas. Consulta [qué funciona y cómo compilarla](app/README.md), en inglés.
+La app móvil está en desarrollo en [`app/`](app/). Lee los mismos agentes directamente por SSH con una clave propia y restringida. Hay una primera [descarga para Android](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.5/FleetBar-v0.1.0-beta.5-android.apk), que requiere Android 7 o posterior. No está en Google Play, así que el móvil pedirá permiso para instalarla desde ese origen. Aún no hay descarga para iOS. Consulta [qué funciona y cómo compilarla](app/README.md), en inglés.
 
 ## Compilar desde el código fuente
 

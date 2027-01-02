@@ -109,7 +109,7 @@ Process names and PIDs are requested only while viewing **Procesos**. Command-li
 
 ## iOS and Android
 
-A mobile app is in development in [`app/`](app/). It reads the same agents directly over SSH with its own restricted key. There are no downloads yet. See [what works and how to build it](app/README.md).
+A mobile app is in development in [`app/`](app/). It reads the same agents directly over SSH with its own restricted key. An early [Android download](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.5/FleetBar-v0.1.0-beta.5-android.apk) needs Android 7 or later. It is not on Google Play, so the phone asks you to allow installs from this source. There is no iOS download yet. See [what works and how to build it](app/README.md).
 
 ## Build from source
 
