@@ -286,3 +286,25 @@ private func hasInk(
     await Task.yield()
     #expect(await feed.count == 3)
 }
+
+@Test @MainActor func oldReadingsStayVisibleNextToTheClock() throws {
+    let machine = try #require(try snapshot().machines.first)
+    let row = MachineRow(
+        machine: machine, name: machine.name, condition: .stale,
+        sample: Sample(machine, capacity: DiskCapacity(totalGiB: 460.43)),
+        history: [], favorite: false, open: {}
+    )
+    .frame(width: PanelLayout.width - 20)
+    .background(Palette.surface)
+    .environment(\.colorScheme, .dark)
+    let renderer = ImageRenderer(content: row)
+    renderer.scale = 2
+    let pixels = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+    #expect(hasInk(pixels, 20..<50, 10..<58) { (0.05...0.12).contains($0) }, "orange clock")
+    #expect(hasRedInk(pixels, 300..<360, 65..<105), "94% value")
+    #expect(hasRedInk(pixels, 335..<465, 110..<150), "97% disk usage")
+    if let directory = ProcessInfo.processInfo.environment["FLEETBAR_RENDER_DIR"] {
+        let url = URL(fileURLWithPath: directory).appending(path: "old-readings.png")
+        try pixels.representation(using: .png, properties: [:])?.write(to: url)
+    }
+}

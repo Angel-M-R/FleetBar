@@ -81,6 +81,7 @@ struct NetworkDetail: View {
     let network: NetworkReading
     let history: [Sample]
     let now: Date
+    var live = true
 
     private var state: SpeedTestState { model.tests[machine.id] ?? SpeedTestState() }
     private var remaining: Int { model.speedTestWait(for: machine, at: now) }
@@ -147,7 +148,8 @@ struct NetworkDetail: View {
 
     private var speedTest: some View {
         let result = state.latest(network.lastSpeedTest)
-        let phase = state.displayPhase(for: network, at: now)
+        // An old reading cannot tell whether a test is still running.
+        let phase = live ? state.displayPhase(for: network, at: now) : state.phase
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text("Velocidad de Internet").font(.system(size: 13, weight: .medium))
@@ -163,7 +165,7 @@ struct NetworkDetail: View {
                         Task { await model.runSpeedTest(for: machine.id) }
                     }
                     .controlSize(.small)
-                    .disabled(remaining > 0)
+                    .disabled(remaining > 0 || !live)
                     .accessibilityHint("Inicia una prueba en \(model.name(for: machine)) de hasta 1 GiB.")
                     .help(
                         "Prueba en \(model.name(for: machine)) con el servidor de pruebas del equipo. Puede consumir hasta 1 GiB y ralentizar la conexión unos segundos."

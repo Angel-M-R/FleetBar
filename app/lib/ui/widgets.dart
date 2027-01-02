@@ -25,7 +25,7 @@ class StatusMark extends StatelessWidget {
         child: switch (condition) {
           Condition.live => Icon(Icons.circle, size: 11, color: palette.online),
           Condition.offline => Icon(Icons.circle_outlined, size: 11, color: palette.secondary),
-          _ => Icon(Icons.schedule, size: 12, color: palette.secondary),
+          _ => Icon(Icons.watch_later, size: 12, color: palette.clock),
         },
       ),
     );

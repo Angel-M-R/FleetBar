@@ -244,7 +244,8 @@ struct MachineRow: View {
                     Image(systemName: "menubar.rectangle").font(.caption).foregroundStyle(Color.accentColor)
                 }
                 Spacer(minLength: 4)
-                if condition != .live {
+                // The clock is enough for old readings. Explain the other states.
+                if condition == .offline || sample == nil {
                     Text(condition.rawValue).font(.caption).foregroundStyle(.secondary)
                 } else if fields.contains(.cpuTrend), history.count > 1 {
                     Trend(

@@ -60,6 +60,14 @@ String processMemory(int bytes) {
   return bytes < gib ? '${number(bytes / mib, digits: 0)} MiB' : space(bytes / gib);
 }
 
+String elapsed(DateTime since, DateTime now) {
+  final time = now.difference(since);
+  if (time.isNegative) return 'hace 0 s';
+  if (time.inMinutes == 0) return 'hace ${time.inSeconds} s';
+  if (time.inHours == 0) return 'hace ${time.inMinutes} min';
+  return time.inDays == 0 ? 'hace ${time.inHours} h' : 'hace ${time.inDays} d';
+}
+
 String clock(DateTime time) {
   final local = time.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
