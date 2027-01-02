@@ -51,7 +51,6 @@ typedef AgentOpener = Future<AgentChannel> Function(Host host, PhoneKey key);
 class Fleet extends ChangeNotifier {
   Fleet._(this._preferences, this.key, this._open, List<Host> hosts) {
     machines = [for (final host in hosts) _machine(host)];
-    _sort();
   }
 
   static const _hostsKey = 'hosts';
@@ -149,9 +148,19 @@ class Fleet extends ChangeNotifier {
   Future<DiskInventory> disks(Machine machine) async =>
       _decode(await _request(machine, Operation.disks), (json, _) => DiskInventory.fromJson(json));
 
+  /// Asks a process to quit, or forces it if it was already asked. Never retried.
+  Future<void> endProcess(Machine machine, ProcessReading process) async {
+    final reply = await _request(machine, Operation.endProcess, {
+      'pid': process.pid,
+      'token': process.token,
+      if (process.endRequested) 'force': true,
+    });
+    if (reply['sent'] != true) throw AgentError.invalidResponse;
+  }
+
   // A screen left open must not reconnect while the app is in the background.
-  Future<Json> _request(Machine machine, Operation operation) async =>
-      _timer == null ? throw AgentError.network : machine._session.request(operation);
+  Future<Json> _request(Machine machine, Operation operation, [Json target = const {}]) async =>
+      _timer == null ? throw AgentError.network : machine._session.request(operation, target);
 
   void cancelDisks(Machine machine) => machine._session.cancelDisks();
 
@@ -176,7 +185,6 @@ class Fleet extends ChangeNotifier {
       machine.error = null;
       machine._session.close();
     }
-    _sort();
     machine._next = DateTime.fromMillisecondsSinceEpoch(0);
     notifyListeners();
     if (_timer != null) _tick();
@@ -191,10 +199,15 @@ class Fleet extends ChangeNotifier {
     await _persist();
   }
 
+  /// The list keeps the order chosen by the person. New hosts go last.
+  Future<void> move(int from, int to) async {
+    machines.insert(to, machines.removeAt(from));
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> _persist() =>
       _preferences.setString(_hostsKey, jsonEncode([for (final machine in machines) machine.host.toJson()]));
-
-  void _sort() => machines.sort((a, b) => a.host.name.toLowerCase().compareTo(b.host.name.toLowerCase()));
 
   @override
   void dispose() {

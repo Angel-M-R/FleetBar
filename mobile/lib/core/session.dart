@@ -11,6 +11,8 @@ enum AgentError implements Exception {
   unauthorized('El equipo no acepta la clave de este móvil.', 60),
   setup('Falta el agente de FleetBar en este equipo.', 60),
   unavailable('El agente no está disponible.', 15),
+  processChanged('El proceso ya había terminado o ha cambiado.', 15),
+  processProtected('El agente no puede cerrar este proceso.', 15),
   invalidResponse('El agente envió datos que no se pueden leer.', 15),
   network('Se ha perdido la conexión con el agente.', 15);
 
@@ -22,7 +24,8 @@ enum AgentError implements Exception {
 enum Operation {
   sample(5),
   processes(8),
-  disks(8);
+  disks(8),
+  endProcess(5);
 
   const Operation(this.seconds);
   final int seconds;
@@ -63,12 +66,15 @@ class AgentSession {
   int _id = 0;
   bool _answered = false;
 
-  Future<Json> request(Operation operation) async {
+  Future<Json> request(Operation operation, [Json target = const {}]) async {
     await (_opening ??= _start());
     final channel = _channel;
     if (channel == null) throw AgentError.network;
     for (final call in _pending.values) {
-      if (call.operation == operation) return call.reply.future;
+      if (call.operation != operation) continue;
+      // A read can be shared, but never answer for a different process.
+      if (operation == Operation.endProcess) throw AgentError.unavailable;
+      return call.reply.future;
     }
     if (_canceled.length >= 32) throw AgentError.unavailable;
     do {
@@ -79,7 +85,7 @@ class AgentSession {
       Timer(Duration(seconds: operation.seconds), () => _finish(AgentError.unavailable)),
     );
     _pending[_id] = call;
-    _send(channel, _id, operation.name);
+    _send(channel, _id, operation.name, target);
     return call.reply.future;
   }
 
@@ -98,9 +104,9 @@ class AgentSession {
 
   void close() => _finish(AgentError.network);
 
-  void _send(AgentChannel channel, int id, String operation) {
+  void _send(AgentChannel channel, int id, String operation, [Json target = const {}]) {
     try {
-      channel.write(utf8.encode('${jsonEncode({'v': 1, 'id': id, 'op': operation})}\n'));
+      channel.write(utf8.encode('${jsonEncode({'v': 1, 'id': id, 'op': operation, ...target})}\n'));
     } catch (_) {
       // The transport can close between two reads of its state.
       _finish(AgentError.network);
@@ -163,7 +169,11 @@ class AgentSession {
     call.timer.cancel();
     final result = reply['result'];
     if (reply['error'] != null) {
-      call.reply.completeError(AgentError.unavailable);
+      call.reply.completeError(switch (reply['error']) {
+        'changed' => AgentError.processChanged,
+        'protected' => AgentError.processProtected,
+        _ => AgentError.unavailable,
+      });
     } else if (result is Json) {
       call.reply.complete(result);
     } else {

@@ -2,12 +2,14 @@
 
 An early version of the mobile app, built with Flutter. It is not published in any store or release yet. The interface is in Spanish, like the Mac app.
 
-The phone connects directly to each host over SSH and runs the same [agent](../service/README.md) as the Mac app, without changes to its protocol. There is no account or central server. The phone must be able to reach each host, for example on the same network or through a VPN.
+The phone connects directly to each host over SSH and runs the same [agent](../service/README.md) as the Mac app, with the same protocol. There is no account or central server. The phone must be able to reach each host, for example on the same network or through a VPN.
 
 | | Mac | Mobile |
 | --- | --- | --- |
 | Summary, five-minute trends, logical processors | Yes | Yes |
 | Disks and volumes, top processes | Yes | Yes |
+| End your processes after confirming | Yes | Yes |
+| Your own order for the machines | Yes | Yes |
 | Traffic, ping and packet loss | Yes | Yes |
 | Speed test | Yes | Not yet |
 | Choose the metrics in the list | Yes | Not yet |
@@ -22,7 +24,7 @@ The phone connects directly to each host over SSH and runs the same [agent](../s
 ## Security
 
 - The app creates its own Ed25519 key and keeps it in the iOS Keychain or encrypted with the Android Keystore. It is excluded from backups and never shown.
-- The generated `authorized_keys` line uses `restrict` and a forced `command`. That key can only start the agent. It cannot open a shell, forward ports or run anything else.
+- The generated `authorized_keys` line uses `restrict` and a forced `command`. That key can only start the agent. It cannot open a shell, forward ports or run anything else. Through the agent, it can [end processes](../service/README.md#end-a-process) of that user, which the app only does after a confirmation.
 - A host whose fingerprint changes is blocked until you review it. Passwords are never used.
 - Connections close when the app goes to the background.
 

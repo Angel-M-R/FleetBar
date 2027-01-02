@@ -48,10 +48,36 @@ void main() {
     await authorize(key, 'monitor');
     final session = AgentSession(() => openAgent(target, key));
     addTearDown(session.close);
-    final results = await Future.wait(Operation.values.map(session.request));
+    final results = await Future.wait([
+      for (final operation in [Operation.sample, Operation.processes, Operation.disks]) session.request(operation),
+    ]);
     expect(Sample.fromJson(results[0], DateTime.now()).cpu!.cores, greaterThan(0));
     expect(ProcessLists.fromJson(results[1], DateTime.now()).byCpu, isNotEmpty);
     DiskInventory.fromJson(results[2]);
+  });
+
+  test('ends a stubborn process of its own user and nothing else', () async {
+    final key = PhoneKey.generate();
+    await authorize(key, 'monitor');
+    await docker(['-d', '-u', 'monitor', 'fleetbar-fixture', 'sh', '-c', 'trap "" TERM; while :; do sleep 1; done']);
+    final session = AgentSession(() => openAgent(host('monitor', fingerprint), key));
+    addTearDown(session.close);
+    Future<List<ProcessReading>> list() async =>
+        ProcessLists.fromJson(await session.request(Operation.processes), DateTime.now()).byMemory;
+    // The container only runs sshd, which belongs to root, and this shell.
+    ProcessReading? shell(List<ProcessReading> rows) =>
+        rows.where((p) => p.name == 'sh' && p.token != null).firstOrNull;
+    final rows = await list();
+    expect(rows.firstWhere((p) => p.pid == 1).token, isNull);
+    final target = shell(rows)!;
+    Future<Json> end(String? token, {bool force = false}) =>
+        session.request(Operation.endProcess, {'pid': target.pid, 'token': token, if (force) 'force': true});
+    await expectLater(end('other'), throwsA(AgentError.processChanged));
+    await expectLater(end(target.token, force: true), throwsA(AgentError.unavailable));
+    expect(await end(target.token), {'sent': true});
+    expect(shell(await list())!.endRequested, isTrue);
+    expect(await end(target.token, force: true), {'sent': true});
+    expect(shell(await list()), isNull);
   });
 
   test('the authorized key cannot run anything but the agent', () async {

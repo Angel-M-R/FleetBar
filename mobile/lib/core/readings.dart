@@ -146,7 +146,7 @@ final _control = RegExp(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]');
 final _deviceId = RegExp(r'^[A-Za-z0-9+\-.:_]{1,64}$');
 
 class ProcessReading {
-  ProcessReading._(this.pid, this.name, this.cpu, this.bytes);
+  ProcessReading._(this.pid, this.name, this.cpu, this.bytes, this.token, this.endRequested);
 
   factory ProcessReading.fromJson(Json json) {
     final pid = json['pid'] as int;
@@ -157,11 +157,25 @@ class ProcessReading {
       throw const FormatException('Invalid process');
     }
     final name = raw.replaceAll(_control, ' ').trim();
-    return ProcessReading._(pid, name.isEmpty ? 'Proceso $pid' : name, cpu, bytes);
+    final token = json['token'];
+    return ProcessReading._(
+      pid,
+      name.isEmpty ? 'Proceso $pid' : name,
+      cpu,
+      bytes,
+      token is String && token.isNotEmpty && token.length <= 128 ? token : null,
+      json['endRequested'] == true,
+    );
   }
 
   final int pid;
   final String name;
+
+  /// Seals the PID with its start time. Null for processes the agent cannot end.
+  final String? token;
+
+  /// Already asked to quit, so the next step is to force it.
+  final bool endRequested;
   final double cpu;
   final int bytes;
 }

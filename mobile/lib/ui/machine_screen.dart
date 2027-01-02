@@ -531,6 +531,57 @@ class _Processes extends StatefulWidget {
 
 class _ProcessesState extends State<_Processes> {
   bool _byMemory = false;
+  bool _ending = false;
+
+  Future<void> _end(ProcessReading process, PollingState<ProcessLists> list) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final force = process.endRequested;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(force ? '¿Forzar el cierre de ${process.name}?' : '¿Cerrar ${process.name}?'),
+        content: Text(
+          force
+              ? 'PID ${process.pid} en ${widget.machine.host.name}. Sigue abierto después de pedirle que termine. '
+                    'Se cerrará de inmediato, sin guardar nada.'
+              : 'PID ${process.pid} en ${widget.machine.host.name}. Se le pedirá que termine. '
+                    'Puedes perder los cambios sin guardar.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Palette.of(context).text(ReadingLevel.critical)),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(force ? 'Forzar cierre' : 'Cerrar proceso'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _ending = true);
+    String outcome;
+    try {
+      await widget.fleet.endProcess(widget.machine, process);
+      outcome = force ? 'Se ha forzado el cierre de ${process.name}.' : 'Se ha pedido a ${process.name} que termine.';
+    } on AgentError catch (error) {
+      outcome = switch (error) {
+        AgentError.processChanged || AgentError.processProtected => error.message,
+        _ => 'No se pudo confirmar el cierre. Comprueba la lista.',
+      };
+    }
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(outcome)));
+    // Give it a moment to quit, then show what is left. Until then the list is
+    // stale and must not accept another request.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (list.mounted) {
+      list.paused = false;
+      await list.reload();
+    }
+    if (mounted) setState(() => _ending = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -551,6 +602,7 @@ class _ProcessesState extends State<_Processes> {
                 : const Text('No se pudieron consultar los procesos.'),
           );
         }
+        final closable = [...lists.byCpu, ...lists.byMemory].any((process) => process.token != null);
         return ListView(
           padding: listPadding(context),
           children: [
@@ -583,7 +635,7 @@ class _ProcessesState extends State<_Processes> {
               children: [
                 for (final process in _byMemory ? lists.byMemory : lists.byCpu)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: EdgeInsets.fromLTRB(16, 10, closable ? 4 : 16, 10),
                     child: Row(
                       children: [
                         Expanded(
@@ -615,6 +667,23 @@ class _ProcessesState extends State<_Processes> {
                             ],
                           ),
                         ),
+                        if (closable)
+                          SizedBox(
+                            width: 48,
+                            child: process.token == null
+                                ? null
+                                : IconButton(
+                                    icon: Icon(
+                                      process.endRequested ? Icons.dangerous : Icons.cancel_outlined,
+                                      size: 20,
+                                    ),
+                                    color: process.endRequested ? palette.text(ReadingLevel.high) : palette.secondary,
+                                    tooltip: process.endRequested
+                                        ? 'Forzar el cierre de ${process.name}'
+                                        : 'Cerrar ${process.name}',
+                                    onPressed: _ending ? null : () => _end(process, state),
+                                  ),
+                          ),
                       ],
                     ),
                   ),

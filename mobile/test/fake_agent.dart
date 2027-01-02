@@ -84,11 +84,15 @@ Json disksJson() => {
   'partial': false,
 };
 
-Json processesJson() {
+Json processesJson({String? asked}) {
   const names = ['postgres', 'node', 'dockerd', 'ffmpeg', 'nginx'];
   final rows = [
     for (final (index, name) in names.indexed)
-      {'pid': 900 + index, 'name': name, 'cpuPercent': 92.4 / (index + 1), 'rssBytes': (index + 1) * 300 << 20},
+      {
+        'pid': 900 + index, 'name': name, 'cpuPercent': 92.4 / (index + 1), 'rssBytes': (index + 1) * 300 << 20, //
+        if (name != 'dockerd') 'token': 'token-$index',
+        if (name == asked) 'endRequested': true,
+      },
   ];
   return {'byCpu': rows, 'byMemory': rows.reversed.toList()};
 }
@@ -97,5 +101,6 @@ Json? demo(String operation) => switch (operation) {
   'sample' => sampleJson(),
   'disks' => disksJson(),
   'processes' => processesJson(),
+  'endProcess' => {'sent': true},
   _ => null,
 };

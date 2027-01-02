@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/fleet.dart';
 import '../core/format.dart';
@@ -58,20 +59,44 @@ class FleetScreen extends StatelessWidget {
               ? _Welcome(fleet: fleet)
               : RefreshIndicator(
                   onRefresh: () async => fleet.refresh(),
-                  child: ListView(
+                  // Long press to drag. Screen readers get their own actions to move a row.
+                  child: ReorderableListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: listPadding(context),
-                    children: [
-                      Panel(
-                        children: [
-                          for (final machine in machines)
+                    itemCount: machines.length,
+                    onReorderItem: fleet.move,
+                    onReorderStart: (_) => HapticFeedback.mediumImpact(),
+                    itemBuilder: (context, index) {
+                      final machine = machines[index];
+                      return Material(
+                        key: ValueKey(machine.host.id),
+                        color: Palette.of(context).surface,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(index == 0 ? 16 : 0),
+                          bottom: Radius.circular(index == machines.length - 1 ? 16 : 0),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (index > 0) const Divider(indent: 16, endIndent: 16),
                             _MachineRow(
-                              key: ValueKey(machine.host.id),
                               machine: machine,
                               onTap: () => open(context, MachineScreen(fleet: fleet, machine: machine)),
                             ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      );
+                    },
+                    footer: machines.length < 2
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                            child: Text(
+                              'Mantén pulsado un equipo para cambiar el orden.',
+                              style: TextStyle(fontSize: 12, color: Palette.of(context).secondary),
+                            ),
+                          ),
                   ),
                 ),
         ),
@@ -116,7 +141,7 @@ class _Welcome extends StatelessWidget {
 }
 
 class _MachineRow extends StatelessWidget {
-  const _MachineRow({super.key, required this.machine, required this.onTap});
+  const _MachineRow({required this.machine, required this.onTap});
   final Machine machine;
   final VoidCallback onTap;
 

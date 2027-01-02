@@ -1,5 +1,6 @@
 import 'package:fleetbar/core/fleet.dart';
 import 'package:fleetbar/core/host.dart';
+import 'package:fleetbar/core/readings.dart';
 import 'package:fleetbar/core/session.dart';
 import 'package:fleetbar/core/ssh.dart';
 import 'package:fleetbar/ui/app.dart';
@@ -17,11 +18,13 @@ void main() {
   late Fleet fleet;
   // What the next connection finds.
   AgentError? failure;
+  var processes = processesJson();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     agents.clear();
     failure = null;
+    processes = processesJson();
     fingerprintReader = (_) async => 'SHA256:abc';
   });
   tearDownAll(() => fingerprintReader = readFingerprint);
@@ -35,7 +38,7 @@ void main() {
       key: key,
       open: (host, _) async {
         if (failure != null) throw failure!;
-        final agent = FakeAgent(respond: demo);
+        final agent = FakeAgent(respond: (op) => op == 'processes' ? processes : demo(op));
         agents.add(agent);
         return agent;
       },
@@ -188,6 +191,58 @@ void main() {
     await settle(tester);
     expect(find.text('Tus equipos, en el móvil'), findsOneWidget);
     expect(agents.single.closed, isTrue);
+  });
+
+  testWidgets('ends a process only after confirming, and forces it only after asking', (tester) async {
+    await launch(tester, hosts: [host('NAS')]);
+    await tester.tap(find.text('NAS'));
+    await settle(tester);
+    await tester.tap(find.text('Procesos'));
+    await settle(tester);
+    List<Json> sent() => [
+      for (final r in agents.single.requests)
+        if (r['op'] == 'endProcess') {...r}..remove('id'),
+    ];
+    expect(find.byTooltip('Cerrar dockerd'), findsNothing);
+    await tester.tap(find.byTooltip('Cerrar node'));
+    await settle(tester);
+    expect(find.textContaining('PID 901 en NAS'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await settle(tester);
+    expect(sent(), isEmpty);
+
+    await tester.tap(find.byTooltip('Cerrar node'));
+    await settle(tester);
+    processes = processesJson(asked: 'node');
+    await tester.tap(find.text('Cerrar proceso'));
+    await settle(tester);
+    expect(sent(), [
+      {'v': 1, 'op': 'endProcess', 'pid': 901, 'token': 'token-1'},
+    ]);
+    expect(find.textContaining('Se ha pedido a node'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Forzar el cierre de node'));
+    await settle(tester);
+    await tester.tap(find.text('Forzar cierre'));
+    await settle(tester);
+    expect(sent().last, {'v': 1, 'op': 'endProcess', 'pid': 901, 'token': 'token-1', 'force': true});
+  });
+
+  testWidgets('a long press reorders the machines for good', (tester) async {
+    await launch(tester, hosts: [host('Charlie'), host('Alpha'), host('Bravo')]);
+    List<String> names(Fleet fleet) => [for (final machine in fleet.machines) machine.host.name];
+    expect(names(fleet), ['Charlie', 'Alpha', 'Bravo']);
+    final gesture = await tester.startGesture(tester.getCenter(find.text('Charlie')));
+    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(Offset(0, (tester.getCenter(find.text('Bravo')).dy - 80) / 10 + 8));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await settle(tester);
+    expect(names(fleet), ['Alpha', 'Bravo', 'Charlie']);
+    expect(find.text('Memoria'), findsNothing, reason: 'dragging does not open the machine');
+    expect(names(await Fleet.load(key: key)), ['Alpha', 'Bravo', 'Charlie']);
   });
 
   for (final (name, size, scale) in [

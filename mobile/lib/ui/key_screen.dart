@@ -73,7 +73,8 @@ class KeyScreen extends StatelessWidget {
             const SizedBox(height: 20),
             Text(
               'La clave privada se guarda en este móvil y no aparece en el comando. '
-              'En el equipo solo permite usar el agente de FleetBar, sin abrir una terminal. '
+              'En el equipo solo permite usar el agente de FleetBar: leer las métricas y cerrar procesos de ese usuario, '
+              'sin abrir una terminal. '
               'Para retirar el acceso, borra de ~/.ssh/authorized_keys la línea que termina en FleetBar.',
               style: TextStyle(fontSize: 13, height: 1.4, color: Palette.of(context).secondary),
             ),
