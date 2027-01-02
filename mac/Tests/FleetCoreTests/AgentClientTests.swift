@@ -220,3 +220,31 @@ func realSSHReadsLinuxMetricsAndProcesses() async throws {
     #expect(list.machineId == host.id && !list.byMemory.isEmpty)
     await client.close()
 }
+
+@Test func endingAProcessNamesItAndReportsWhy() async throws {
+    // The reply repeats the request, so the exact frame is visible here.
+    let session = fixture(
+        #"""
+        printf '{"id":1,"v":1,"result":%s}\n' "$request"
+        read -r request
+        printf '%s\n' '{"id":2,"v":1,"error":"changed"}'
+        """#)
+    struct Echo: Decodable, Sendable {
+        let op, token: String
+        let pid: Int
+        let force: Bool
+    }
+    let target = ProcessTarget(pid: 42, token: "abc", force: true)
+    let sent = try await session.request(.endProcess, as: Echo.self, target: target)
+    #expect(sent.op == "endProcess" && sent.pid == 42 && sent.token == "abc" && sent.force)
+    await #expect(throws: ProcessIssue.changed) {
+        try await session.request(.endProcess, as: Echo.self, target: target)
+    }
+    await session.close()
+
+    // Readings keep the original frame, which older agents require.
+    let plain = fixture(#"printf '{"id":1,"v":1,"result":"%s"}\n' "$(printf %s "$request" | tr -d '"')""#)
+    let frame = try await plain.request(.processes, as: String.self)
+    #expect(Set(frame.trimmingCharacters(in: ["{", "}"]).split(separator: ",")) == ["v:1", "id:1", "op:processes"])
+    await plain.close()
+}

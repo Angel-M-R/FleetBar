@@ -102,6 +102,7 @@ final class FleetModel: ObservableObject {
     }
     @Published private(set) var favoriteID: UUID?
     @Published private(set) var aliases: [String: String]
+    @Published private var order: [String]
     @Published private(set) var tests: [UUID: SpeedTestState] = [:]
 
     private let defaults: UserDefaults
@@ -117,6 +118,7 @@ final class FleetModel: ObservableObject {
         defaults: UserDefaults = .standard,
         readDisks: DiskMonitor.Reader? = nil,
         readProcesses: ProcessMonitor.Reader? = nil,
+        endProcess: ProcessMonitor.Ender? = nil,
         speedTest: (@Sendable (UUID) async throws -> SpeedTestResult)? = nil,
         load: (@Sendable () async throws -> FleetSnapshot)? = nil
     ) {
@@ -126,7 +128,9 @@ final class FleetModel: ObservableObject {
         self.client = client
         let saved = defaults.data(forKey: "remoteHosts") ?? Data()
         remotes = (try? JSONDecoder().decode([RemoteHost].self, from: saved)) ?? []
-        processes = ProcessMonitor(read: readProcesses ?? { try await client.topProcesses(machineID: $0) })
+        processes = ProcessMonitor(
+            read: readProcesses ?? { try await client.topProcesses(machineID: $0) },
+            end: endProcess ?? { try await client.endProcess(machineID: $0, process: $1) })
         disks = DiskMonitor(read: readDisks ?? { try await client.listDisks(machineID: $0) })
         self.load = { remotes in
             if let load { return try await load() }
@@ -143,13 +147,28 @@ final class FleetModel: ObservableObject {
         fleet = LiveFleet(capacities: capacities)
         favoriteID = defaults.string(forKey: "favoriteID").flatMap(UUID.init(uuidString:))
         aliases = defaults.dictionary(forKey: "machineNames") as? [String: String] ?? [:]
+        order = defaults.stringArray(forKey: "machineOrder") ?? []
     }
 
+    /// The chosen order first. New machines follow by name.
     var machines: [Machine] {
-        fleet.machines.sorted {
+        let places = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        return fleet.machines.sorted {
+            let a = places[$0.id.uuidString] ?? .max
+            let b = places[$1.id.uuidString] ?? .max
+            if a != b { return a < b }
             let comparison = name(for: $0).localizedStandardCompare(name(for: $1))
             return comparison == .orderedSame ? $0.id.uuidString < $1.id.uuidString : comparison == .orderedAscending
         }
+    }
+
+    func move(_ id: UUID, by distance: Int) {
+        var ids = machines.map(\.id)
+        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + distance) else { return }
+        ids.insert(ids.remove(at: index), at: index + distance)
+        order = ids.map(\.uuidString)
+        defaults.set(order, forKey: "machineOrder")
+        didChange?()
     }
 
     var selected: Machine? { fleet.machines.first { $0.id == selectedID } }

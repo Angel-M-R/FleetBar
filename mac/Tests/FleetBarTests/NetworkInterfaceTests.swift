@@ -88,6 +88,8 @@ private actor TestService {
 }
 
 @Test @MainActor func pressingMeasureStartsImmediatelyWithoutASecondAction() async throws {
+    await Mouse.take()
+    defer { Mouse.release() }
     let service = TestService()
     let model = FleetModel(speedTest: { try await service.measure($0) }, load: { try await service.next() })
     defer { model.show(false) }

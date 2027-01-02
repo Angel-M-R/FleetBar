@@ -7,8 +7,8 @@
   Native macOS app · Direct SSH connections · MIT
 </p>
 <p align="center">
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.2">Remote agents</a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip"><strong>Download for Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.3">Remote agents</a> &nbsp;·&nbsp;
   <a href="README.es.md">Español</a>
 </p>
 
@@ -21,10 +21,10 @@
 FleetBar shows your Mac immediately. Add a Linux server, a NAS or another Mac with an SSH alias. A small agent runs on each machine while you monitor it. There’s no account, central server or machine quota.
 
 - **Spot a bottleneck.** Expand CPU for one chart per logical processor. Hover to compare the same instant across charts.
-- **See what’s busy.** Open **Procesos** to rank up to ten processes by CPU or resident memory. Pause the list to read it.
+- **See what’s busy.** Open **Procesos** to rank up to ten processes by CPU or resident memory. Pause the list to read it. Ask one of your own processes to quit, always after a confirmation.
 - **Check each drive.** Expand **Disco** to see a bar for each local volume. Usage and remaining space have independent warnings.
 - **Watch traffic.** Check live download and upload rates. Optionally configure ping, packet loss and a manual throughput test.
-- **Make it yours.** Use the gear to choose summary fields, rename hosts locally or pin one CPU percentage to the menu bar.
+- **Make it yours.** Use the gear to choose summary fields, rename hosts locally, drag the rows into your own order or pin one CPU percentage to the menu bar.
 
 <details>
 <summary>See a machine with multiple disks</summary>
@@ -38,7 +38,7 @@ FleetBar shows your Mac immediately. Add a Linux server, a NAS or another Mac wi
 
 The summary shows your primary volume. In the detail view, **Principal** marks that same volume. Partitions can share a disk, and APFS volumes can share a pool of free space. FleetBar counts shared capacity once. **Sin montar** means only the size is known. FleetBar never mounts a drive.
 
-Upgrading from the first beta? Install the new agent on each remote machine to enable the disk list. Older agents still show the summary.
+Older agents still show the summary. Install the current one on each remote machine to enable the disk list.
 </details>
 
 <details>
@@ -47,7 +47,7 @@ Upgrading from the first beta? Install the new agent on each remote machine to e
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/processes-dark.png">
-    <img src="docs/images/processes-light.png" width="46%" alt="Processes sorted by CPU with PID and memory">
+    <img src="docs/images/processes-light.png" width="46%" alt="Processes sorted by CPU with PID, memory and a button to close your own">
   </picture>
   &nbsp;
   <picture>
@@ -55,15 +55,17 @@ Upgrading from the first beta? Install the new agent on each remote machine to e
     <img src="docs/images/settings-light.png" width="46%" alt="Metric checkboxes with a preview of the machine row">
   </picture>
 </p>
+
+The ⓧ button asks for confirmation and then asks the process to quit. If it stays open, you can force it with a second confirmation. The button only appears for processes of the account that runs the agent, and it needs the Beta 3 agent on each machine.
 </details>
 
 ## Start on your Mac
 
-1. Download [FleetBar 0.1.0 Beta 2 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
+1. Download [FleetBar 0.1.0 Beta 3 for macOS 14+](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip). The universal build includes the local agent for Apple silicon and Intel.
 2. Unzip it, move `FleetBar.app` to Applications and open it. Click the waveform icon in the menu bar. **Este Mac** is ready to use.
 
 > [!IMPORTANT]
-> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/SHA256SUMS) are available for every download.
+> This pre-release is signed locally and has no Apple notarization. macOS may warn you or block the first launch. [Build from source](#build-from-source) if you prefer. [SHA-256 checksums](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/SHA256SUMS) are available for every download.
 
 ## Add a remote host
 
@@ -77,9 +79,9 @@ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes studio uname -sm
 
 | Output of `uname -sm` | Download |
 | --- | --- |
-| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-amd64.tar.gz) |
-| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-arm64.tar.gz) |
-| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-darwin-universal.tar.gz) |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-amd64.tar.gz) |
+| `Linux aarch64` or `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-arm64.tar.gz) |
+| `Darwin arm64` or `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-darwin-universal.tar.gz) |
 
 **3. Install from the extracted folder.** Replace `studio` with your SSH alias. The script installs a single executable under `~/.local/bin` on the remote machine. It needs no `sudo`.
 
@@ -100,7 +102,7 @@ The [agent guide](service/README.md) includes sample SSH settings, network confi
 
 FleetBar reuses a session per monitored host. It polls about every five seconds while open and every ten seconds if a CPU is pinned with the panel closed. With no CPU pinned, closing the panel stops polling. An explicitly started speed test can finish in the background.
 
-Process names and PIDs are requested only while viewing **Procesos**. Command-line arguments are excluded. Your system SSH client handles credentials. The app keeps aliases, display names and preferences on your Mac.
+Process names and PIDs are requested only while viewing **Procesos**. Command-line arguments are excluded. Nothing is closed without your confirmation. Your system SSH client handles credentials. The app keeps aliases, display names and preferences on your Mac.
 
 **Optional network tests are off by default.** Interface rates show current traffic in bytes per second. **Medir** measures throughput in Mbps to a LibreSpeed backend you configure. One click starts the test and can transfer up to **1 GiB** of payload per run. See [network settings and limits](service/README.md#choose-what-to-measure).
 

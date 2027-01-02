@@ -7,8 +7,8 @@
   App nativa para macOS · Conexión directa por SSH · Licencia MIT
 </p>
 <p align="center">
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip"><strong>Descargar para Mac</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.2">Agentes remotos</a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip"><strong>Descargar para Mac</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.3">Agentes remotos</a> &nbsp;·&nbsp;
   <a href="README.md">English</a>
 </p>
 
@@ -21,10 +21,10 @@
 Abre FleetBar para ver cómo va tu Mac. Si tienes un servidor Linux, un NAS compatible u otro Mac, añade su alias SSH. Cada equipo ejecuta su propio agente mientras lo consultas. Funciona sin cuenta, sin servidor central y sin límite de equipos impuesto por la aplicación.
 
 - **CPU por procesador lógico.** Despliega la CPU y mueve el cursor sobre un gráfico para comparar la carga de todos en el mismo instante.
-- **Procesos.** Ordena los diez que más consumen por CPU o memoria residente. Puedes pausar la lista mientras la lees.
+- **Procesos.** Ordena los diez que más consumen por CPU o memoria residente. Puedes pausar la lista mientras la lees y cerrar un proceso tuyo, siempre con confirmación.
 - **Disco.** Despliega la sección para ver una barra por volumen local, los GiB usados del total y el espacio libre. El porcentaje y el espacio libre tienen avisos independientes.
 - **Red.** Sigue la bajada y la subida en directo. También puedes activar el ping, la pérdida de paquetes y una prueba de velocidad manual.
-- **Tu resumen.** Elige qué métricas aparecen en la lista con el engranaje. Cambia el nombre de cada equipo o fija su CPU en la barra de menús.
+- **Tu resumen.** Elige qué métricas aparecen en la lista con el engranaje. Cambia el nombre de cada equipo, arrastra las filas para ordenarlas o fija su CPU en la barra de menús.
 
 <details>
 <summary>Ver un equipo con varios discos</summary>
@@ -38,7 +38,7 @@ Abre FleetBar para ver cómo va tu Mac. Si tienes un servidor Linux, un NAS comp
 
 **Principal** identifica el volumen del resumen. Varias particiones pueden pertenecer al mismo disco. En APFS, los volúmenes que comparten espacio aparecen juntos para que la capacidad se cuente una sola vez. Si ves **Sin montar**, solo se conoce el tamaño del disco. FleetBar nunca monta unidades.
 
-Si vienes de la primera beta, instala el agente nuevo en cada equipo remoto para activar el desplegable. Con los agentes anteriores seguirás viendo el resumen.
+Con los agentes anteriores seguirás viendo el resumen. Instala el actual en cada equipo remoto para activar el desplegable.
 </details>
 
 <details>
@@ -47,7 +47,7 @@ Si vienes de la primera beta, instala el agente nuevo en cada equipo remoto para
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/processes-dark.png">
-    <img src="docs/images/processes-light.png" width="46%" alt="Procesos ordenados por CPU, con PID y consumo de memoria">
+    <img src="docs/images/processes-light.png" width="46%" alt="Procesos ordenados por CPU, con PID, consumo de memoria y un botón para cerrar los propios">
   </picture>
   &nbsp;
   <picture>
@@ -55,15 +55,17 @@ Si vienes de la primera beta, instala el agente nuevo en cada equipo remoto para
     <img src="docs/images/settings-light.png" width="46%" alt="Selección de métricas con vista previa del resumen">
   </picture>
 </p>
+
+El botón ⓧ pide confirmación y después solicita al proceso que termine. Si sigue abierto, puedes forzar el cierre con una segunda confirmación. Solo aparece en los procesos de la cuenta que ejecuta el agente y requiere el agente de la Beta 3 en cada equipo.
 </details>
 
 ## Instalar en el Mac
 
-1. [Descarga FleetBar 0.1.0 Beta 2](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/FleetBar-v0.1.0-beta.2-universal.zip). Requiere macOS 14 o posterior, en Apple Silicon o Intel. El agente de tu Mac ya viene incluido.
+1. [Descarga FleetBar 0.1.0 Beta 3](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/FleetBar-v0.1.0-beta.3-universal.zip). Requiere macOS 14 o posterior, en Apple Silicon o Intel. El agente de tu Mac ya viene incluido.
 2. Descomprime el ZIP, mueve `FleetBar.app` a Aplicaciones y ábrela. Pulsa el icono de la barra de menús para ver **Este Mac**.
 
 > [!IMPORTANT]
-> Esta versión preliminar tiene firma local y aún no está notarizada por Apple. macOS puede avisar o impedir que se abra. También puedes [compilarla desde el código fuente](#compilar-desde-el-código-fuente). Dispones de las [sumas SHA-256](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/SHA256SUMS) de todas las descargas.
+> Esta versión preliminar tiene firma local y aún no está notarizada por Apple. macOS puede avisar o impedir que se abra. También puedes [compilarla desde el código fuente](#compilar-desde-el-código-fuente). Dispones de las [sumas SHA-256](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/SHA256SUMS) de todas las descargas.
 
 ## Añadir otro equipo
 
@@ -91,9 +93,9 @@ Según la salida del comando, descarga y descomprime el archivo correspondiente 
 
 | Resultado | Agente |
 | --- | --- |
-| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-amd64.tar.gz) |
-| `Linux aarch64` o `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-linux-arm64.tar.gz) |
-| `Darwin arm64` o `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.2/fleetbar-agent-v0.1.0-beta.2-darwin-universal.tar.gz) |
+| `Linux x86_64` | [Linux · AMD64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-amd64.tar.gz) |
+| `Linux aarch64` o `Linux arm64` | [Linux · ARM64](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-linux-arm64.tar.gz) |
+| `Darwin arm64` o `Darwin x86_64` | [macOS 14+ · Universal](https://github.com/Angel-M-R/FleetBar/releases/download/v0.1.0-beta.3/fleetbar-agent-v0.1.0-beta.3-darwin-universal.tar.gz) |
 
 ### 3. Instálalo desde el Mac
 
@@ -128,7 +130,7 @@ Para activarlos, crea `~/.config/fleetbar/agent.json` en el equipo que vas a med
 ```
 
 - **`volume`** elige la ruta del volumen a medir. De forma predeterminada se usa el que contiene la carpeta del usuario.
-- **`interface`** fija la interfaz, por ejemplo `en0` o `eth0`. Por defecto, el agente elige la de mayor tráfico acumulado entre las candidatas.
+- **`interface`** fija la interfaz, por ejemplo `en0` o `eth0`. Por defecto, el agente mide la que lleva la ruta predeterminada a Internet.
 - **`ping`** envía tres sondas a una dirección IPv4 cada 30 segundos aproximadamente mientras se consulta el equipo. Requiere tener instalado `ping`.
 - **`speedTestURL`** apunta al directorio HTTPS de un servidor [LibreSpeed](https://github.com/librespeed/speedtest) que tengas permiso para usar, con `garbage.php` y `empty.php`. El servidor debe aceptar subidas de 2 MiB sin redirecciones.
 
@@ -138,7 +140,7 @@ Para activarlos, crea `~/.config/fleetbar/agent.json` en el equipo que vas a med
 
 La [app de macOS](mac/) ejecuta el [agente](service/) localmente o mediante SSH. El agente no abre ningún puerto nuevo. FleetBar reutiliza la conexión y consulta las métricas aproximadamente cada cinco segundos con el panel abierto. Si fijas una CPU, las consultas continúan cada diez segundos con el panel cerrado. Sin CPU fija, cerrar el panel detiene las consultas. Una prueba manual en curso puede terminar en segundo plano.
 
-El historial de gráficos permanece en memoria hasta cinco minutos. Los procesos solo se consultan al abrir **Procesos** y se omiten los argumentos de los comandos. El Mac conserva los alias, los nombres visibles y los ajustes. Las credenciales las gestiona SSH. La disponibilidad de la temperatura depende de los sensores de cada equipo.
+El historial de gráficos permanece en memoria hasta cinco minutos. Los procesos solo se consultan al abrir **Procesos** y se omiten los argumentos de los comandos. FleetBar no cierra ninguno sin tu confirmación. El Mac conserva los alias, los nombres visibles y los ajustes. Las credenciales las gestiona SSH. La disponibilidad de la temperatura depende de los sensores de cada equipo.
 
 Para dejar de consultar un equipo, pulsa **Equipos → Quitar**. Si también quieres desinstalar el agente, elimina `~/.local/bin/fleetbar-agent` de ese equipo. La configuración opcional y el último resultado se conservan por separado.
 

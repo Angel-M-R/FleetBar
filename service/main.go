@@ -15,13 +15,17 @@ import (
 	"sync"
 )
 
-const version = "0.1.0-beta.2"
+const version = "0.1.0-beta.3"
 const protocolVersion = 1
 
 type request struct {
 	Version int    `json:"v"`
 	ID      uint32 `json:"id"`
 	Op      string `json:"op"`
+	// Only for endProcess. The token comes from the last process list.
+	PID   int    `json:"pid,omitempty"`
+	Token string `json:"token,omitempty"`
+	Force bool   `json:"force,omitempty"`
 }
 
 type response struct {
@@ -38,6 +42,13 @@ func parseRequest(line []byte) (request, error) {
 	if err := dec.Decode(&r); err != nil || dec.Decode(new(any)) != io.EOF || r.Version != protocolVersion || r.ID == 0 {
 		return request{}, errors.New("invalid request")
 	}
+	if r.Op == "endProcess" {
+		if r.PID < 1 || r.Token == "" {
+			return request{}, errors.New("invalid request")
+		}
+	} else if r.PID != 0 || r.Token != "" || r.Force {
+		return request{}, errors.New("invalid request")
+	}
 	return r, nil
 }
 
@@ -48,7 +59,12 @@ func (c *collector) respond(ctx context.Context, r request) response {
 	case "sample":
 		reply.Result, err = c.sample(ctx)
 	case "processes":
-		reply.Result, err = processes(ctx)
+		var lists rankings
+		if lists, err = processes(ctx); err == nil {
+			reply.Result = c.control.label(lists)
+		}
+	case "endProcess":
+		reply.Result, err = c.control.end(r.PID, r.Token, r.Force)
 	case "disks":
 		reply.Result, err = listDisks(ctx, c.cfg.Volume)
 	case "speedTest":
@@ -59,7 +75,7 @@ func (c *collector) respond(ctx context.Context, r request) response {
 	if err != nil {
 		reply.Result = nil
 		reply.Error = "unavailable"
-		for _, known := range []error{denied, limited, storage, tooLarge, downloadFailed, uploadFailed, timedOut} {
+		for _, known := range []error{denied, limited, storage, tooLarge, downloadFailed, uploadFailed, timedOut, changed, protected, notRequested} {
 			if errors.Is(err, known) {
 				reply.Error = known.Error()
 				break
@@ -88,7 +104,7 @@ func serve(ctx context.Context, respond func(context.Context, request) response,
 	var running sync.WaitGroup
 	slots := map[string]chan struct{}{
 		"sample": make(chan struct{}, 1), "processes": make(chan struct{}, 1),
-		"speedTest": make(chan struct{}, 1),
+		"speedTest": make(chan struct{}, 1), "endProcess": make(chan struct{}, 1),
 	}
 	// A scan may be reopened while the previous subprocess is exiting.
 	var scanID uint32

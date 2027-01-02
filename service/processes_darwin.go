@@ -13,6 +13,7 @@ import (
 func processes(ctx context.Context) (rankings, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	starts := startTimes()
 	// -c asks macOS for the executable name only.
 	command := exec.CommandContext(ctx, "/bin/ps", "-Aco", "pid=,pcpu=,rss=,comm=")
 	command.Env = []string{"LC_ALL=C"}
@@ -20,7 +21,11 @@ func processes(ctx context.Context) (rankings, error) {
 	if err != nil {
 		return rankings{}, err
 	}
-	return leaders(parsePS(string(output))), nil
+	rows := parsePS(string(output))
+	for i := range rows {
+		rows[i].start = starts[rows[i].PID]
+	}
+	return leaders(rows), nil
 }
 
 func parsePS(text string) []proc {
@@ -36,7 +41,7 @@ func parsePS(text string) []proc {
 		if e1 != nil || e2 != nil || e3 != nil || pid <= 0 || usage < 0 || math.IsNaN(usage) || math.IsInf(usage, 0) || rss < 0 {
 			continue
 		}
-		rows = append(rows, proc{pid, filepath.Base(strings.Join(f[3:], " ")), usage, rss * 1024})
+		rows = append(rows, proc{PID: pid, Name: filepath.Base(strings.Join(f[3:], " ")), CPU: usage, RSS: rss * 1024})
 	}
 	return rows
 }

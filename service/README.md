@@ -1,8 +1,8 @@
 # FleetBar agent
 
-This is the small Go executable bundled with [FleetBar](https://github.com/Angel-M-R/FleetBar). You can also use it on its own. It reads metrics under the current user account. It needs no root privileges, API key, database, open inbound port beyond SSH, or background service.
+This is the small Go executable bundled with [FleetBar](https://github.com/Angel-M-R/FleetBar). You can also use it on its own. It reads metrics under the current user account and can end that user’s processes on request. It needs no root privileges, API key, database, open inbound port beyond SSH, or background service.
 
-[Instalación en español](https://github.com/Angel-M-R/FleetBar/blob/main/README.es.md) · [Download packages](https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.2)
+[Instalación en español](https://github.com/Angel-M-R/FleetBar/blob/main/README.es.md) · [Download packages](https://github.com/Angel-M-R/FleetBar/releases/tag/v0.1.0-beta.3)
 
 ## Connect another machine
 
@@ -51,7 +51,7 @@ Replace the example addresses or omit those keys. Save valid JSON without commen
 | Field | When omitted | When set |
 | --- | --- | --- |
 | `volume` | Filesystem containing the user’s home | Existing absolute path on the filesystem of interest |
-| `interface` | Interface with most cumulative traffic after filtering loopback and common container adapters | Exact device name, e.g. `en0` or `eth0` |
+| `interface` | Interface of the default IPv4 route. Without one, the interface with most cumulative traffic after filtering loopback and common container adapters | Exact device name, e.g. `en0` or `eth0` |
 | `ping` | Disabled | Three ICMP probes to the IPv4 address approximately every 30 seconds during polling. Requires `/sbin/ping` on macOS or `/bin/ping` on Linux |
 | `speedTestURL` | Disabled | HTTPS directory of a [LibreSpeed](https://github.com/librespeed/speedtest) PHP backend you have permission to use |
 
@@ -79,10 +79,25 @@ Every request uses protocol `v` 1, a nonzero unsigned 32-bit `id` and one `op`. 
 | --- | --- |
 | `sample` | OS, CPU with per-logical-processor percentages, memory, primary disk, network, `processesSupported` and `disksSupported`. Unsupported readings are null. |
 | `disks` | On-demand local `volumes`, `unmounted` disks and a `partial` flag. Only request this operation when `disksSupported` is true. |
-| `processes` | `byCpu` and `byMemory` rankings with up to ten entries each, containing PID, executable name, CPU percentage and resident bytes. |
+| `processes` | `byCpu` and `byMemory` rankings with up to ten entries each, containing PID, executable name, CPU percentage and resident bytes. Processes that the agent can end include a `token`, and `endRequested` once they were asked to quit. |
+| `endProcess` | Asks one listed process to quit. Returns `sent`. See [End a process](#end-a-process). |
 | `speedTest` | Manual test result with date, throughput in Mbps, bytes and duration. Returns `disabled` until configured. |
 
-The protocol takes no paths, URLs or shell commands. For privacy, process arguments and environment variables are excluded. CPU usage for one fully busy logical processor is 100% in the process list. Linux uses two snapshots of `/proc` about a second apart. macOS uses `ps` and its CPU time weighting. Process visibility depends on the account and OS. CPU temperatures use supported Linux sensors or [go-smc](https://github.com/caseymrm/go-smc) on macOS. Virtual machines and some physical hosts expose no compatible sensor.
+The protocol takes no paths, URLs or shell commands. Requests with unknown fields end the session. For privacy, process arguments and environment variables are excluded. CPU usage for one fully busy logical processor is 100% in the process list. Linux uses two snapshots of `/proc` about a second apart. macOS uses `ps` and its CPU time weighting. Process visibility depends on the account and OS. CPU temperatures use supported Linux sensors or [go-smc](https://github.com/caseymrm/go-smc) on macOS. On Linux, only processor sensors count, never the board, graphics card or disk. Memory in use on macOS adds app, wired and compressed memory, like Activity Monitor. On Linux, it is the total minus `MemAvailable`. Virtual machines and some physical hosts expose no compatible temperature sensor.
+
+## End a process
+
+```json
+{"v":1,"id":3,"op":"endProcess","pid":4242,"token":"TOKEN_FROM_THE_LIST"}
+```
+
+Without `force`, the agent sends `SIGTERM`. `{"result":{"sent":true}}` means the signal was sent, not that the process has exited, so read `processes` again. Add `"force":true` to send `SIGKILL`. The agent only accepts it for a process that was already asked to quit in the same session.
+
+The token seals the PID with the start time and name of the process, and it is only valid in the current session. The agent checks it again right before the signal. A process that exited, a PID reused by another process or any other token returns `changed`. On Linux 5.4 or later, the agent holds a handle to the process during that check, so the PID cannot change hands before the signal. macOS offers no such handle, which leaves a gap of microseconds.
+
+Processes of other users, the agent itself and the process that started it are listed without a token. An agent running as root lists none with a token. Forcing without asking first returns `notRequested`, and `protected` means that the process is one of those or that the system denied the signal. A request without a PID or token is invalid and ends the session.
+
+Anyone who can run the agent over SSH can end that account’s processes, including with a key restricted to the agent. Use a dedicated account if a client should only read metrics. Clients must ask for confirmation.
 
 ## Disk readings
 

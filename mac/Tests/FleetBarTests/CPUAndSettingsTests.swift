@@ -97,8 +97,9 @@ private func sampleProcesses(_ id: UUID) throws -> ProcessSnapshot {
     ]
     let rows = names.enumerated().map { index, name in
         let cpu = [225.8, 118.4, 55, 38.5, 27.1, 9.2, 4.1, 2.0, 0.02, 0][index]
+        let token = ["buildkitd", "dockerd"].contains(name) ? "" : #","token":"example""#
         return """
-            {"pid":\(1401 + index),"name":"\(name)","cpuPercent":\(cpu),"rssBytes":\((index + 1) * 157_286_400)}
+            {"pid":\(1401 + index),"name":"\(name)","cpuPercent":\(cpu),"rssBytes":\((index + 1) * 157_286_400)\(token)}
             """
     }
     let json = """
@@ -234,11 +235,29 @@ private actor Recorder {
     #expect(FleetModel(defaults: defaults).fields == RowMetric.standard)
 }
 
+// AppKit has a single mouse. Tests run in parallel, so each window that
+// receives events waits for its turn.
+@MainActor enum Mouse {
+    static var taken = false
+    static var waiting: [CheckedContinuation<Void, Never>] = []
+
+    static func take() async {
+        if taken { await withCheckedContinuation { waiting.append($0) } }
+        taken = true
+    }
+
+    static func release() {
+        if waiting.isEmpty { taken = false } else { waiting.removeFirst().resume() }
+    }
+}
+
 @MainActor
 func withOffscreenView<Content: View>(
     _ view: Content, scheme: ColorScheme,
     action: @MainActor (NSWindow, NSView) async throws -> Void
 ) async throws {
+    await Mouse.take()
+    defer { Mouse.release() }
     let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme))
     let window = NSWindow(
         contentRect: NSRect(origin: .zero, size: host.fittingSize),

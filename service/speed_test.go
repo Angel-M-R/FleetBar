@@ -77,13 +77,13 @@ func TestSlowRequestDoesNotBlockMetrics(t *testing.T) {
 		},
 	}}
 	result := make(chan response, 1)
-	go func() { result <- c.respond(ctx, request{1, 3, "speedTest"}) }()
+	go func() { result <- c.respond(ctx, request{Version: 1, ID: 3, Op: "speedTest"}) }()
 	select {
 	case <-started:
 	case <-ctx.Done():
 		t.Fatal("never started")
 	}
-	if c.respond(ctx, request{1, 4, "speedTest"}).Error != "cooldown" {
+	if c.respond(ctx, request{Version: 1, ID: 4, Op: "speedTest"}).Error != "cooldown" {
 		t.Fatal("concurrent test")
 	}
 	m, err := c.sample(ctx)

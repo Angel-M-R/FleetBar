@@ -92,7 +92,7 @@ struct Panel: View {
                     } else if model.fleet.machines.isEmpty {
                         empty
                     } else {
-                        machineList(at: context.date)
+                        MachineList(model: model, now: context.date)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -210,29 +210,6 @@ struct Panel: View {
         .fixedSize()
         .help("Opciones de FleetBar")
         .accessibilityLabel("Opciones de FleetBar")
-    }
-
-    private func machineList(at now: Date) -> some View {
-        let machines = model.machines
-        return ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(machines) { machine in
-                    MachineRow(
-                        machine: machine, name: model.name(for: machine),
-                        condition: model.fleet.condition(of: machine, at: now),
-                        sample: model.fleet.sample(for: machine, at: now),
-                        history: model.fleet.history[machine.id],
-                        favorite: model.favoriteID == machine.id, fields: model.fields
-                    ) {
-                        model.selectedID = machine.id
-                    }
-                    .overlay(alignment: .bottom) {
-                        if machine.id != machines.last?.id { Divider().padding(.horizontal, 13) }
-                    }
-                }
-            }
-        }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder private var empty: some View {
