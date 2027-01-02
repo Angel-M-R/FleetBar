@@ -34,7 +34,9 @@ class FleetScreen extends StatelessWidget {
               children: [
                 if (machines.isNotEmpty)
                   TextSpan(
-                    text: '   ${fleet.online} de ${machines.length} en línea',
+                    text: fleet.online == 0 && machines.any((machine) => machine.loading)
+                        ? '   Actualizando…'
+                        : '   ${fleet.online} de ${machines.length} en línea',
                     style: reading(13, weight: FontWeight.w500, color: Palette.of(context).secondary),
                   ),
               ],
@@ -88,16 +90,18 @@ class FleetScreen extends StatelessWidget {
                         ),
                       );
                     },
-                    footer: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                      child: Text(
-                        [
-                          if (fleet.updatedAt case final date?) 'Actualizado ${elapsed(date, readClock())}',
-                          if (machines.length > 1) 'Mantén pulsado un equipo para cambiar el orden.',
-                        ].join('\n'),
-                        style: reading(12, weight: FontWeight.w400, color: Palette.of(context).secondary),
-                      ),
-                    ),
+                    footer: fleet.updatedAt == null && machines.length < 2
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                            child: Text(
+                              [
+                                if (fleet.updatedAt case final date?) 'Actualizado ${elapsed(date, readClock())}',
+                                if (machines.length > 1) 'Mantén pulsado un equipo para cambiar el orden.',
+                              ].join('\n'),
+                              style: reading(12, weight: FontWeight.w400, color: Palette.of(context).secondary),
+                            ),
+                          ),
                   ),
                 ),
         ),
@@ -160,7 +164,7 @@ class _MachineRow extends StatelessWidget {
           children: [
             Row(
               children: [
-                StatusMark(machine.condition),
+                StatusMark(machine),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -196,7 +200,10 @@ class _MachineRow extends StatelessWidget {
                         if (error != null)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6),
-                            child: Text(error.message, style: TextStyle(fontSize: 13, color: palette.secondary)),
+                            child: Text(
+                              '${error.message} Última lectura ${elapsed(sample.time, readClock())}.',
+                              style: TextStyle(fontSize: 13, color: palette.secondary),
+                            ),
                           ),
                         _Summary(sample: sample),
                       ],

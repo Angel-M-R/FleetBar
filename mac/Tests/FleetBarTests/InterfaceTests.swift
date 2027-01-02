@@ -287,12 +287,13 @@ private func hasInk(
     #expect(await feed.count == 3)
 }
 
-@Test @MainActor func oldReadingsStayVisibleNextToTheClock() throws {
+@Test(arguments: [false, true])
+@MainActor func oldReadingsStayVisibleWithoutLookingLikeAnAlert(_ refreshing: Bool) throws {
     let machine = try #require(try snapshot().machines.first)
     let row = MachineRow(
         machine: machine, name: machine.name, condition: .stale,
         sample: Sample(machine, capacity: DiskCapacity(totalGiB: 460.43)),
-        history: [], favorite: false, open: {}
+        history: [], favorite: false, refreshing: refreshing, open: {}
     )
     .frame(width: PanelLayout.width - 20)
     .background(Palette.surface)
@@ -300,11 +301,13 @@ private func hasInk(
     let renderer = ImageRenderer(content: row)
     renderer.scale = 2
     let pixels = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-    #expect(hasInk(pixels, 20..<50, 10..<58) { (0.05...0.12).contains($0) }, "orange clock")
+    let mark = (22..<48).flatMap { x in (15..<55).compactMap { pixels.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB) } }
+    #expect(mark.contains { $0.brightnessComponent > 0.4 }, "visible mark")
+    #expect(!mark.contains { $0.saturationComponent > 0.38 }, "neutral color")
     #expect(hasRedInk(pixels, 300..<360, 65..<105), "94% value")
     #expect(hasRedInk(pixels, 335..<465, 110..<150), "97% disk usage")
     if let directory = ProcessInfo.processInfo.environment["FLEETBAR_RENDER_DIR"] {
-        let url = URL(fileURLWithPath: directory).appending(path: "old-readings.png")
+        let url = URL(fileURLWithPath: directory).appending(path: "old-readings-\(refreshing).png")
         try pixels.representation(using: .png, properties: [:])?.write(to: url)
     }
 }

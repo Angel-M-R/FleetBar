@@ -12,20 +12,30 @@ import 'theme.dart';
 import 'trend.dart';
 
 class StatusMark extends StatelessWidget {
-  const StatusMark(this.condition, {super.key});
-  final Condition condition;
+  const StatusMark(this.machine, {super.key});
+  final Machine machine;
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
+    final loading = machine.loading;
     return Semantics(
-      label: condition.label,
+      label: loading ? 'Actualizando' : machine.condition.label,
       child: SizedBox.square(
         dimension: 12,
-        child: switch (condition) {
+        child: switch (machine.condition) {
           Condition.live => Icon(Icons.circle, size: 11, color: palette.online),
           Condition.offline => Icon(Icons.circle_outlined, size: 11, color: palette.secondary),
-          _ => Icon(Icons.watch_later, size: 12, color: palette.clock),
+          // Warm colors are only for readings that need attention.
+          _ when loading => Padding(
+            padding: const EdgeInsets.all(1),
+            child: CircularProgressIndicator(
+              strokeWidth: 1.6,
+              color: palette.secondary,
+              backgroundColor: palette.track,
+            ),
+          ),
+          _ => Icon(Icons.schedule, size: 12, color: palette.secondary),
         },
       ),
     );

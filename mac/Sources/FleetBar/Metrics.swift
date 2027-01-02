@@ -1,8 +1,26 @@
 import FleetCore
 import SwiftUI
 
+/// A neutral turning arc. Warm colors are only for readings that need attention.
+struct Spinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
+            Circle().trim(from: 0, to: 0.7)
+                .stroke(.secondary, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                .padding(0.8)
+                .rotationEffect(.degrees(reduceMotion ? -90 : turn * 360))
+                .background { Circle().inset(by: 0.8).stroke(Palette.track, lineWidth: 1.6) }
+        }
+    }
+}
+
 struct StatusMark: View {
     let condition: Condition
+    var refreshing = false
+    private var loading: Bool { refreshing && (condition == .stale || condition == .waiting) }
 
     var body: some View {
         Group {
@@ -10,14 +28,18 @@ struct StatusMark: View {
             case .live:
                 Circle().fill(Color(nsColor: .systemGreen))
             case .waiting, .stale:
-                Image(systemName: "clock.fill").foregroundStyle(.orange).font(.system(size: 10))
+                if loading {
+                    Spinner()
+                } else {
+                    Image(systemName: "clock").foregroundStyle(.secondary).font(.system(size: 10))
+                }
             case .offline:
                 Circle().strokeBorder(.secondary, lineWidth: 1.6)
             }
         }
         .frame(width: 9, height: 9)
-        .help(condition.rawValue)
-        .accessibilityLabel(condition.rawValue)
+        .help(loading ? "Actualizando…" : condition.rawValue)
+        .accessibilityLabel(loading ? "Actualizando" : condition.rawValue)
     }
 }
 
@@ -215,6 +237,7 @@ struct MachineRow: View {
     let history: [Sample]
     let favorite: Bool
     var fields = RowMetric.standard
+    var refreshing = false
     var open: (() -> Void)?
     @State private var hovered = false
 
@@ -236,7 +259,7 @@ struct MachineRow: View {
     private var row: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
-                StatusMark(condition: condition)
+                StatusMark(condition: condition, refreshing: refreshing)
                 Text(name)
                     .font(.system(size: 14, weight: .semibold))
                     .truncationMode(.middle)
@@ -244,7 +267,7 @@ struct MachineRow: View {
                     Image(systemName: "menubar.rectangle").font(.caption).foregroundStyle(Color.accentColor)
                 }
                 Spacer(minLength: 4)
-                // The clock is enough for old readings. Explain the other states.
+                // The mark is enough for old readings. Explain the other states.
                 if condition == .offline || sample == nil {
                     Text(condition.rawValue).font(.caption).foregroundStyle(.secondary)
                 } else if fields.contains(.cpuTrend), history.count > 1 {

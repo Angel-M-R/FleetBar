@@ -35,6 +35,9 @@ class Machine {
   bool _polling = false;
   DateTime _next = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Waiting for an answer, with nothing recent to show.
+  bool get loading => _polling && (condition == Condition.stale || condition == Condition.connecting);
+
   DateTime? get lastSeen => _last?.time;
 
   Condition get condition {

@@ -30,7 +30,8 @@ struct SettingsView: View {
                         condition: model.fleet.condition(of: machine, at: now),
                         sample: model.fleet.lastSample(for: machine),
                         history: model.fleet.history[machine.id],
-                        favorite: model.favoriteID == machine.id, fields: model.fields
+                        favorite: model.favoriteID == machine.id, fields: model.fields,
+                        refreshing: model.refreshing
                     )
                     .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
                     .padding(.horizontal, -8)

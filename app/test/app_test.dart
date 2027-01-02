@@ -212,7 +212,7 @@ void main() {
     expect(fleet.online, 1);
   });
 
-  testWidgets('old readings stay next to a clock until new ones arrive', (tester) async {
+  testWidgets('old readings stay while a neutral mark turns until new ones arrive', (tester) async {
     await launch(tester, hosts: [host('NAS')]);
     expect(find.textContaining('Actualizado hace'), findsOneWidget);
     for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
@@ -225,7 +225,9 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await settle(tester);
-    expect(find.byIcon(Icons.watch_later), findsOneWidget);
+    final mark = find.descendant(of: find.byType(StatusMark), matching: find.byType(CircularProgressIndicator));
+    expect(mark, findsOneWidget);
+    expect(find.textContaining('Actualizando…'), findsOneWidget);
     expect(find.text('54%'), findsOneWidget);
     expect(find.textContaining('Actualizado hace 2 min'), findsOneWidget);
     await tester.tap(find.text('NAS'));
@@ -239,7 +241,7 @@ void main() {
     await fleet.refresh();
     await settle(tester);
     expect(fleet.online, 1);
-    expect(find.byIcon(Icons.watch_later), findsNothing);
+    expect(mark, findsNothing);
   });
 
   testWidgets('a failed host keeps its readings, but not its processes', (tester) async {
@@ -252,7 +254,7 @@ void main() {
     await settle(tester);
     expect((machine.condition, fleet.online), (Condition.offline, 0));
     expect(find.text('54%'), findsOneWidget);
-    expect(find.textContaining('no acepta la clave'), findsOneWidget);
+    expect(find.textContaining('no acepta la clave de este móvil. Última lectura hace'), findsOneWidget);
     await tester.tap(find.text('NAS'));
     await settle(tester);
     expect(find.text('Memoria'), findsOneWidget);

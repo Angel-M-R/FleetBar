@@ -43,7 +43,7 @@ struct HostsView: View {
                     let machine = model.machines.first { $0.id == host.id }
                     let state = machine.map { model.fleet.condition(of: $0, at: now) } ?? .waiting
                     HStack(spacing: 8) {
-                        StatusMark(condition: state)
+                        StatusMark(condition: state, refreshing: model.refreshing)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: host.alias).lineLimit(1).truncationMode(.middle)
                             Text(state.rawValue).font(.caption).foregroundStyle(.secondary)

@@ -63,7 +63,7 @@ class MachineScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    StatusMark(machine.condition),
+                    StatusMark(machine),
                   ],
                 ),
                 Text(
@@ -191,10 +191,10 @@ class _Offline extends StatelessWidget {
         padding: const EdgeInsets.all(32),
         child: Column(
           children: [
-            if (error == null)
+            if (machine.loading || machine.condition == Condition.connecting)
               const CircularProgressIndicator()
             else
-              Icon(Icons.cloud_off, size: 44, color: Palette.of(context).secondary),
+              Icon(error == null ? Icons.schedule : Icons.cloud_off, size: 44, color: Palette.of(context).secondary),
             const SizedBox(height: 16),
             Text(machine.condition.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             if (error != null) ...[
